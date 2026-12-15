@@ -6,12 +6,13 @@ from fastapi.testclient import TestClient
 from app import models
 from app.export_openapi import render
 from app.main import app
+from conftest import image_bytes
 
 ROOT = Path(__file__).resolve().parents[2]
 AUTH = {"Authorization": "Bearer test-token"}
 client = TestClient(app)
 
-PNG = ("x.png", b"\x89PNG\r\n\x1a\n", "image/png")
+PNG = ("x.png", image_bytes(), "image/png")
 MEDS = [{"id": "demo-med-a"}]
 
 # method, path, request kwargs, expected status
@@ -22,7 +23,7 @@ ROUTES = [
     ("POST", "/api/plans/demo-plan-001/source",
      {"files": {"file": PNG}, "data": {"expected_revision": "1"}}, 200),
     ("POST", "/api/plans/demo-plan-001/package-photo",
-     {"files": {"file": PNG}, "data": {"expected_revision": "1", "medication_id": "demo-med-a"}}, 200),
+     {"files": {"file": PNG}, "data": {"expected_revision": "2", "medication_id": "demo-med-a"}}, 200),
     ("POST", "/api/plans/demo-plan-001/extract", {"json": {"expected_revision": 1}}, 200),
     ("PATCH", "/api/plans/demo-plan-001", {"json": {"expected_revision": 1, "medications": MEDS}}, 200),
     ("POST", "/api/plans/demo-plan-001/verify", {"json": {"expected_revision": 1}}, 200),
@@ -108,11 +109,11 @@ def test_committed_openapi_is_current():
     assert committed == render()
 
 
-def test_unexpected_crash_uses_the_error_shape_and_is_logged(monkeypatch, caplog):
-    def crash(name):
+def test_unexpected_crash_uses_the_error_shape_and_is_logged(store, monkeypatch, caplog):
+    def crash(owner_id):
         raise RuntimeError("secret internal detail")
 
-    monkeypatch.setattr("app.routes.plans.load", crash)
+    monkeypatch.setattr(store, "list_plans", crash)
     response = TestClient(app, raise_server_exceptions=False).get(
         "/api/plans", headers={**AUTH, "Origin": "http://localhost:5173"})
     assert_error(response, 500, "INTERNAL_ERROR")

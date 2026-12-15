@@ -1,0 +1,34 @@
+from app.models import BlockingIssue, PlanDraft, Status
+
+STICKY = {"UNSUPPORTED_SCHEDULE", "UNCLEAR_SOURCE"}  # cleared only by the pharmacist
+
+def blocking_issues(plan: PlanDraft) -> list[BlockingIssue]:
+    out: list[BlockingIssue] = []
+    def add(code: str, field_id: str) -> None:
+        out.append(BlockingIssue(code=code, field_id=field_id))
+    if not plan.medications:
+        add("NO_MEDICATIONS", "medications")
+    for m in plan.medications:
+        if not m.medicine_name:
+            add("NAME_MISSING", f"{m.id}.medicine_name")
+        if not m.package_photo_id:
+            add("PHOTO_MISSING", f"{m.id}.package_photo_id")
+        if not m.identity_verified:
+            add("IDENTITY_REVIEW_REQUIRED", f"{m.id}.identity_verified")
+        if not m.instructions:
+            add("INSTRUCTIONS_MISSING", f"{m.id}.instructions")
+        for code in STICKY & set(m.review_issues):
+            add(code, m.id)
+        for i in m.instructions:
+            base = f"{m.id}.instructions.{i.id}"
+            for name in ("quantity", "unit", "time_period", "spoken_script"):
+                if not getattr(i, name):
+                    add(f"{name.upper()}_MISSING", f"{base}.{name}")
+            if i.meal_relation == "needs_review":
+                add("MEAL_REVIEW_REQUIRED", f"{base}.meal_relation")
+    return out
+
+
+def plan_status(plan: PlanDraft) -> Status:
+    """S4 to S6 add the later states."""
+    return "review_required" if plan.source_file_id or plan.medications else "draft"

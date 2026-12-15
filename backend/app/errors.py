@@ -1,11 +1,13 @@
 import logging
 
+import httpx
 from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.models import ErrorBody, ErrorResponse
+from app.store import StaleRevision
 
 logger = logging.getLogger(__name__)
 
@@ -31,10 +33,19 @@ def add_error_handlers(app: FastAPI) -> None:
     async def unexpected_error(request: Request, call_next):
         try:
             return await call_next(request)
+        except httpx.TransportError:
+            logger.exception("Service unreachable on %s %s", request.method, request.url.path)
+            return _respond(503, ErrorBody(code="PROVIDER_UNAVAILABLE", retryable=True,
+                                           message="A service is unavailable. Try again."))
         except Exception:
             logger.exception("Unhandled error on %s %s", request.method, request.url.path)
             return _respond(500, ErrorBody(code="INTERNAL_ERROR", retryable=True,
                                            message="Something went wrong. Try again."))
+
+    @app.exception_handler(StaleRevision)
+    async def stale(request: Request, exc: StaleRevision):
+        return _respond(409, ErrorBody(code="STALE_REVISION",
+                                       message="This plan changed. Reload and try again."))
 
     @app.exception_handler(ApiError)
     async def api_error(request: Request, exc: ApiError):

@@ -1,0 +1,92 @@
+"""Where plans and private files live. MemoryStore is for tests and local runs."""
+import threading
+import uuid
+from dataclasses import dataclass, replace
+from typing import Protocol
+
+from app.models import PlanDraft
+
+SIGNED_URL_SECONDS = 3600
+
+
+class StaleRevision(Exception):
+    """The draft changed since the caller read it."""
+
+
+@dataclass
+class PlanRow:
+    id: str
+    owner_id: str
+    draft: PlanDraft          # draft.draft_revision always matches the stored revision
+    approved_revision: int | None = None
+    archived: bool = False
+
+
+class Store(Protocol):
+    def create_plan(self, owner_id: str, reference_code: str) -> PlanRow: ...
+    def list_plans(self, owner_id: str) -> list[PlanRow]: ...
+    def get_plan(self, plan_id: str) -> PlanRow | None: ...
+    def save_draft(self, plan_id: str, expected_revision: int, draft: PlanDraft) -> PlanRow:
+        """Save only if the revision still matches; raise it and clear approval."""
+        ...
+    def put_asset(self, plan_id: str, owner_id: str, kind: str, data: bytes,
+                  content_type: str, extension: str) -> str: ...
+    def delete_asset(self, asset_id: str) -> None: ...
+    def signed_url(self, asset_id: str) -> str | None: ...
+
+
+def new_id() -> str:
+    return uuid.uuid4().hex
+
+
+class MemoryStore:
+    def __init__(self):
+        self._plans: dict[str, PlanRow] = {}
+        self._assets: dict[str, tuple[str, bytes]] = {}
+        self._lock = threading.Lock()
+
+    def _copy(self, row: PlanRow) -> PlanRow:
+        return replace(row, draft=row.draft.model_copy(deep=True))
+
+    def add_plan(self, owner_id: str, draft: PlanDraft) -> PlanRow:
+        row = PlanRow(id=draft.id, owner_id=owner_id, draft=draft.model_copy(deep=True))
+        self._plans[row.id] = row
+        return self._copy(row)
+
+    def create_plan(self, owner_id, reference_code):
+        return self.add_plan(owner_id, PlanDraft(id=new_id(), reference_code=reference_code))
+
+    def list_plans(self, owner_id):
+        return [self._copy(r) for r in self._plans.values() if r.owner_id == owner_id]
+
+    def get_plan(self, plan_id):
+        row = self._plans.get(plan_id)
+        return self._copy(row) if row else None
+
+    def save_draft(self, plan_id, expected_revision, draft):
+        with self._lock:
+            row = self._plans.get(plan_id)
+            if row is None or row.draft.draft_revision != expected_revision:
+                raise StaleRevision()
+            row.draft = draft.model_copy(deep=True, update={"draft_revision": expected_revision + 1})
+            row.approved_revision = None
+            return self._copy(row)
+
+    def put_asset(self, plan_id, owner_id, kind, data, content_type, extension):
+        asset_id = new_id()
+        self._assets[asset_id] = (f"{plan_id}/{asset_id}.{extension}", data)
+        return asset_id
+
+    def delete_asset(self, asset_id):
+        self._assets.pop(asset_id, None)
+
+    def signed_url(self, asset_id):
+        asset = self._assets.get(asset_id)
+        return f"memory://{asset[0]}" if asset else None
+
+    # test helpers
+    def asset_count(self) -> int:
+        return len(self._assets)
+
+    def set_approved(self, plan_id: str, revision: int) -> None:
+        self._plans[plan_id].approved_revision = revision

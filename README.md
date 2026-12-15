@@ -3,20 +3,32 @@
 Turns a reviewed prescription into a picture and voice medication plan. All data is fictional.
 See `PRD.md` and `docs/superpowers/`.
 
-**Status:** server skeleton only. Every route returns sample data and accepts any sign-in token.
+**Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, and image
+uploads. Extraction, saving edits, approval, audio, publishing, the patient view and Show Me still
+return sample data.
 
 ## Run the server
 ```powershell
 cd backend; pip install -r requirements.txt
 ```
+Without Supabase (data is lost on restart, and the token you send is used as the user id). Never set
+`APP_MODE` on the deployed server:
 ```powershell
-python -m uvicorn app.main:app --reload
+$env:APP_MODE="memory"; python -m uvicorn app.main:app --reload
 ```
 Tests: `python -m pytest`. After changing the data format: `python -m app.export_openapi`.
+
+## Set up Supabase (once)
+1. Run `supabase/migrations/001_init.sql` in the SQL editor. It also creates the private bucket.
+2. Add one pharmacist user under Authentication.
+3. Give the server `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY`. The key must never reach the website.
+4. From `backend/`, start the server with `python scripts/run_server.py` (it asks for the settings),
+   then in a second terminal run `python scripts/check_supabase.py`.
 
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.
 
 - Build: `pip install -r backend/requirements.txt`
 - Start: `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`
-- Environment: `PYTHON_VERSION=3.13.7`, `ALLOWED_ORIGINS=<website address>,http://localhost:5173`
+- Environment: `PYTHON_VERSION=3.13.7`, `ALLOWED_ORIGINS=<website address>,http://localhost:5173`, `SUPABASE_URL`,
+  `SUPABASE_SERVICE_ROLE_KEY`. Do not set `APP_MODE`.
