@@ -149,5 +149,10 @@ export const api = {
     if (!useMock) return request(`/api/checks/${encodeURIComponent(sessionId)}/answers`, 'POST', body)
     return Promise.resolve(answerMockCheck(sessionId, body))
   },
+  listVersions: (id: string): Promise<S['PublishedVersion'][]> => {
+    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/versions`)
+    const view = mockPublished.get(id)
+    return Promise.resolve(view ? [{ version_number: view.version_number, draft_revision: record(id).plan.draft_revision, medicine_count: view.medications.length, instruction_count: view.medications.reduce((sum, med) => sum + med.instructions.length, 0) }] : [])
+  },
   archive: (id: string): Promise<S['Archived']> => { if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/archive`, 'POST'); record(id); mockRecords.delete(id); mockPublished.delete(id); removeMockChecks(id); const index = mockPlans.findIndex(item => item.id === id); if (index >= 0) mockPlans.splice(index, 1); return Promise.resolve({ archived: true }) },
 }

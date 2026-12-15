@@ -238,6 +238,16 @@ def patient_view(row: PlanRow = Depends(owned_plan), store: Store = Depends(get_
                          medications=medications)
 
 
+@router.get("/plans/{plan_id}/versions", response_model=list[m.PublishedVersion], operation_id="list_versions")
+def list_versions(row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store)):
+    """Published versions of this plan, oldest first. Each one is an unchangeable snapshot."""
+    return [m.PublishedVersion(
+        version_number=item.version_number, draft_revision=item.draft_revision,
+        medicine_count=len(item.payload.get("medications", [])),
+        instruction_count=sum(len(med.get("instructions", [])) for med in item.payload.get("medications", [])))
+        for item in sorted(store.list_published(row.id), key=lambda item: item.version_number)]
+
+
 @router.post("/plans/{plan_id}/archive", response_model=m.Archived, operation_id="archive")
 def archive(row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store)):
     store.archive(row.id)

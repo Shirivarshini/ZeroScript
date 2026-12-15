@@ -35,10 +35,15 @@ test('patient medicine instructions page shows photo and plays audio without wri
   await expect(page.locator('.patient-page')).toHaveText('')
 })
 
-test('archived plan disappears from published list and patient view', async ({ page }) => {
+test('published version history shows, then archiving removes the plan from the active list', async ({ page }) => {
   await openPublishedPatient(page)
   await page.getByRole('link', { name: 'Return to pharmacist plan' }).click()
+  await expect(page.getByRole('heading', { name: 'Published versions' })).toBeVisible()
+  await expect(page.getByRole('rowheader', { name: '1 (current)' })).toBeVisible()
   page.once('dialog', dialog => void dialog.accept())
   await page.getByRole('button', { name: 'Archive plan' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Medication Plans' })).toBeVisible()
+  await expect(page.getByText('DEMO-F4')).toHaveCount(0)
+})).toBeVisible()
+  await expect(page.getByRole('button', { name: /^Archived \(1\)/ })).toBeVisible()
 })

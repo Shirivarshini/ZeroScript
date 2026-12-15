@@ -36,6 +36,7 @@ ROUTES = [
     ("POST", "/api/plans/demo-plan-001/checks", {}, 404),  # nothing published
     ("POST", "/api/checks/demo-session-1/answers", {"json": {"question_id": "q1", "choice_id": "decoy"}}, 404),
     ("GET", "/api/plans/demo-plan-001/checks", {}, 200),
+    ("GET", "/api/plans/demo-plan-001/versions", {}, 200),
     ("POST", "/api/plans/demo-plan-001/archive", {}, 200),
 ]
 

@@ -142,6 +142,12 @@ class AudioRequest(Revision):
 class Published(BaseModel):
     version_number: int
 
+class PublishedVersion(BaseModel):
+    version_number: int
+    draft_revision: int
+    medicine_count: int
+    instruction_count: int
+
 class Archived(BaseModel):
     archived: bool
 

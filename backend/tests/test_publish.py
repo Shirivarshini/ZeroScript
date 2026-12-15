@@ -167,3 +167,14 @@ def test_list_shows_published_state():
     [summary] = [s for s in client.get("/api/plans", headers=A).json() if s["id"] == plan.body["plan"]["id"]]
     assert summary["status"] == "published" and summary["published_version"] == 1
     assert summary["archived"] is False
+
+
+def test_version_history_lists_each_published_snapshot_and_needs_ownership(store):
+    plan = publishable()
+    assert client.get(plan.path + "/versions", headers=A).json() == []
+    publish(plan)
+    [version] = client.get(plan.path + "/versions", headers=A).json()
+    assert version == {"version_number": 1, "draft_revision": version["draft_revision"],
+                       "medicine_count": 1, "instruction_count": 1}
+    assert client.get(plan.path + "/versions").status_code == 401
+    assert client.get(plan.path + "/versions", headers=B).status_code in (403, 404)

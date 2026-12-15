@@ -9,6 +9,19 @@ import { Shell } from './Shell'
 import type { components } from './types/api'
 
 type PlanResponse = components['schemas']['PlanResponse']
+type Version = components['schemas']['PublishedVersion']
+
+function VersionHistory({ id, published }: { id: string; published: number | null | undefined }) {
+  const [versions, setVersions] = useState<Version[] | null>(null)
+  const [failed, setFailed] = useState(false)
+  useEffect(() => { let active = true; void api.listVersions(id).then(value => { if (active) setVersions(value) }).catch(() => { if (active) setFailed(true) }); return () => { active = false } }, [id, published])
+  return <section className="content-card" style={{ marginTop: 20 }} aria-labelledby="versions-title"><h2 id="versions-title">Published versions</h2>
+    {failed && <p role="alert" className="error-box">Could not load version history.</p>}
+    {!versions && !failed && <p className="empty-inline">Loading versions…</p>}
+    {versions?.length === 0 && <p className="empty-inline">Nothing published yet. Each publication is saved as a version that never changes.</p>}
+    {versions && versions.length > 0 && <div className="result-table-wrap"><table className="result-table"><thead><tr><th>Version</th><th>From draft revision</th><th>Medicines</th><th>Recordings</th></tr></thead><tbody>{versions.map(version => <tr key={version.version_number}><th scope="row">{version.version_number}{version.version_number === published ? ' (current)' : ''}</th><td>{version.draft_revision}</td><td>{version.medicine_count}</td><td>{version.instruction_count}</td></tr>)}</tbody></table></div>}
+  </section>
+}
 
 function stageOf(status: string) { return status === 'published' || status === 'ready_to_publish' ? 'publish' : status === 'verified' || status === 'audio_pending' ? 'audio' : 'review' }
 
@@ -45,6 +58,7 @@ export function PlanOverview() {
         {data.plan.medications.length === 0 && <p className="empty-inline">No medicines yet. Upload a prescription or enter them in Verification.</p>}
         {data.plan.medications.map((med, index) => <div className="medicine-row" key={med.id}><span className="medicine-number">{String(index + 1).padStart(2, '0')}</span><div><h3 style={{ margin: 0, fontSize: '.95rem' }}>{med.medicine_name || 'Name needed'}</h3><p>{med.instructions.length} {med.instructions.length === 1 ? 'instruction' : 'instructions'}</p></div><span className={`identity ${med.identity_verified ? 'verified' : ''}`}>{med.identity_verified ? 'Identity verified' : 'Identity not verified'}</span></div>)}
       </section>
+      <VersionHistory id={id} published={data.published_version}/>
       <div className="next-grid">
         <section className="content-card next-card"><ShieldCheck size={22}/><h3>Verification</h3><p>Prescription, extracted fields, package photos and identity checks.</p><Link className="button button-outline" to={`/plans/${id}/verify`}>Open verification</Link></section>
         <section className="content-card next-card"><AudioLines size={22}/><h3>Voice instructions</h3><p>Generate, listen to and approve each Tamil recording, then publish.</p><Link className="button button-outline" to={`/plans/${id}/voice`}>Open voice instructions</Link></section>
