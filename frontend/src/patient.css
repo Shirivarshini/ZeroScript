@@ -1,0 +1,23 @@
+.patient-page{min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#e4f3e7 0%,#f6f7ee 52%,#f5f6ef 100%);color:#18483e;padding:38px 24px 80px}
+.patient-content{width:min(100%,980px);margin:0 auto}
+.patient-return,.patient-control,.patient-start-button{display:inline-grid;place-items:center;flex-shrink:0;border:1px solid #a7c4b2;background:#fff;color:#195b4b;cursor:pointer;touch-action:manipulation}
+.patient-return,.patient-control{width:56px;height:56px;border-radius:18px;border-color:#547963}
+.patient-return{position:fixed;left:20px;top:20px;z-index:2;box-shadow:0 4px 14px #244a3612}
+.patient-start{display:flex;justify-content:center;align-items:center;gap:14px;padding:10px 0 38px}
+.patient-start-button{width:88px;height:88px;border-radius:50%;background:#176956;color:#fff;border:5px solid #d4e9d9;box-shadow:0 6px 0 #104c3e,0 12px 26px #28644925}
+.patient-start-icon{color:#397361}
+.patient-cards{display:grid;gap:20px}
+.patient-card{position:relative;display:grid;grid-template-columns:minmax(180px, .9fr) minmax(200px, 1.4fr) 56px;align-items:center;gap:24px;background:#fff;border:2px solid #d5e2d6;border-radius:28px;padding:22px;box-shadow:0 5px 0 #dbe6d8,0 12px 25px #36563e0a}
+.patient-card-playing{border-color:#24785e;outline:2px solid #24785e;outline-offset:2px;box-shadow:0 6px 0 #a6d3b5}
+.patient-package{background:#edf3eb;border-radius:19px;overflow:hidden;aspect-ratio:1.55;display:grid;place-items:center}
+.patient-package img{width:100%;height:100%;object-fit:contain;display:block}
+.patient-cues{display:flex;align-items:center;justify-content:center;gap:12px;min-width:0}
+.patient-symbol{display:block;width:min(100%,120px);min-width:0;height:auto;flex:1 1 0}
+.patient-control:hover,.patient-return:hover{background:#e4f3e7;border-color:#578d72}
+.patient-start-button:hover{background:#104f41}
+.patient-page button:focus-visible,.patient-page a:focus-visible,.patient-page [data-step-focus]:focus-visible{outline:3px solid #ad641f;outline-offset:4px}
+.patient-center{min-height:50vh;display:flex;align-items:center;justify-content:center;gap:20px;color:#315d4d}
+.patient-audio-error{display:flex;align-items:center;justify-content:center;gap:12px;color:#925321;margin:0 0 20px}
+@media(max-width:700px){.patient-page{padding:22px 15px 48px}.patient-return{left:12px;top:12px;width:48px;height:48px;border-radius:15px}.patient-start{padding:8px 0 30px}.patient-start-button{width:72px;height:72px}.patient-card{grid-template-columns:minmax(0,1fr) 48px;gap:14px;padding:15px;border-radius:22px}.patient-package{grid-column:1 / -1;aspect-ratio:2.1;max-height:205px;border-radius:15px}.patient-cues{gap:7px}.patient-control{width:48px;height:48px;border-radius:15px}.patient-cards{gap:16px}}
+@media(prefers-contrast:more){.patient-card,.patient-control,.patient-return{border:2px solid #315943}.patient-card-playing{outline:3px solid #18483e}}
+@media(forced-colors:active){.patient-control,.patient-return,.patient-start-button,.patient-card{border:2px solid ButtonText}.patient-card-playing{outline:3px solid Highlight}.patient-symbol{forced-color-adjust:none}.patient-page button:focus-visible,.patient-page a:focus-visible,.patient-page [data-step-focus]:focus-visible{outline-color:Highlight}}

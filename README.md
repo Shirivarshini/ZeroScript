@@ -1,12 +1,36 @@
 # ZeroScript
 
 Turns a reviewed prescription into a picture and voice medication plan. All data is fictional.
-See `PRD.md` and `docs/superpowers/`.
+See `PRD.md` and `docs/superpowers/`. Layout: `backend/` (FastAPI server), `frontend/` (React website),
+`contracts/openapi.json` (the shared data format), `fixtures/`, `supabase/`.
+Hand-off notes: `HANDOFF-backend.md`, `HANDOFF-frontend.md`.
 
-**Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, image
-uploads, reading the prescription with Gemini, saving edits, Tamil sentences, approval, audio,
-publishing, the patient view, archiving and Show Me. Nothing returns sample data any more.
+# Frontend
+## Progress
 
+- **F1:** React/TypeScript/Vite app, requested routes, Tailwind setup, generated OpenAPI types, typed API client, fixture mode, and Vercel SPA rewrite. The dashboard and plan overview load the fixture.
+- **F2:** fictional prescription, two distinct medicine packages, and decoy PNGs in `fixtures/assets/` and `frontend/public/`.
+- **F3:** Supabase email/password sign-in, plan creation, prescription preview/upload/extraction, manual entry, editable review fields, package uploads and identity confirmation, field-specific blocking issues, explicit sticky-flag resolution, and stale-revision reload. The fixture flow has been tested; live Supabase and server integration still need credentials and a server URL.
+- **F4:** professional plan approval, per-instruction recording generation, full-playback preview before audio approval, publish checks with blocking reasons, an in-person duration reminder, and a patient-view link after publication. Fixture recordings are short preview tones, not spoken instructions; mock publication simulates the workflow only.
+- **F5:** text-free patient plan with verified package photos, dose, time and meal symbols, ordered instructions, audio playback and replay, and a return control. The live introduction expects `frontend/public/clips/intro.mp3`, which still needs a reviewed Tamil recording.
+- **F6:** Show Me uses spoken prompts, picture choices, replay and retry feedback, and a pharmacist-help screen. Results show first-answer correctness, attempts, help and duration per session. Fixture sessions are held in memory. The live flow needs reviewed clips in `frontend/public/clips/`.
+- **F7:** stronger control borders, playback cues, keyboard focus through Show Me, and checks at desktop and 320 px phone widths. The symbol comprehension and real-device checks are described in `docs/F7-usability-check.md` and still need a participant and presentation device.
+
+## Run the website
+```powershell
+cd frontend
+npm.cmd install
+npm.cmd run dev
+```
+Without `VITE_API_BASE_URL` the website uses the included fixtures. For the real server set
+`VITE_API_BASE_URL`, `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` (never the secret/service key) in
+a local env file, which stays private. After the server's data format changes run, in `frontend/`:
+`npx.cmd openapi-typescript ../contracts/openapi.json -o src/types/api.ts`.
+Checks: `npm.cmd run build`, `npm.cmd run lint`, `npm.cmd run test:e2e`. `npm.cmd run fixtures:audio`
+regenerates fixture audio. Deploy to Vercel with root `frontend` (it has an SPA rewrite); then set the
+server's `ALLOWED_ORIGINS` to the Vercel address.
+
+# Backend
 ## Run the server
 ```powershell
 cd backend; pip install -r requirements.txt
