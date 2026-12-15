@@ -44,6 +44,4 @@ test('published version history shows, then archiving removes the plan from the 
   await page.getByRole('button', { name: 'Archive plan' }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Medication Plans' })).toBeVisible()
   await expect(page.getByText('DEMO-F4')).toHaveCount(0)
-})).toBeVisible()
-  await expect(page.getByRole('button', { name: /^Archived \(1\)/ })).toBeVisible()
 })
