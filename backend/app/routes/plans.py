@@ -3,12 +3,11 @@ from fastapi import Depends, File, Form, UploadFile
 from app import models as m
 from app import rules
 from app.access import owned_plan
-from app.audio import current_audio, is_approved, script_hash, to_asset
+from app.audio import current_audio, is_approved, script_hash, snapshot, to_asset
 from app.auth import require_user
 from app.deps import get_store
 from app.errors import ApiError
 from app.extraction import get_extractor, to_medications
-from app.fixture_data import load
 from app.images import read_image
 from app.review import apply_edits
 from app.routes import api_router
@@ -16,21 +15,22 @@ from app.store import PlanRow, StaleRevision, Store
 from app.voice import get_voice
 
 router = api_router()
-OWNED = [Depends(owned_plan)]  # for routes that are still sample data
 
 
-def recordings_and_status(row: PlanRow, store: Store):
-    """The recordings that still match the draft, and the status that follows from them."""
+def plan_facts(row: PlanRow, store: Store):
+    """The recordings that still match the draft, the status that follows, the newest version."""
     current = {}
     if row.approved_revision == row.draft.draft_revision:
         current = current_audio(row.draft, store.list_audio(row.id))
+    latest = store.latest_published(row.id)
     status = rules.plan_status(row.draft, row.approved_revision,
-                               {key: is_approved(audio) for key, audio in current.items()})
-    return current, status
+                               {key: is_approved(audio) for key, audio in current.items()},
+                               latest.draft_revision if latest else None)
+    return current, status, latest
 
 
 def plan_response(row: PlanRow, store: Store) -> m.PlanResponse:
-    current, status = recordings_and_status(row, store)
+    current, status, latest = plan_facts(row, store)
     plan = row.draft.model_copy(update={"status": status})
     photo_ids = [med.package_photo_id for med in plan.medications if med.package_photo_id]
     urls = {asset_id: store.signed_url(asset_id) for asset_id in photo_ids}
@@ -38,7 +38,8 @@ def plan_response(row: PlanRow, store: Store) -> m.PlanResponse:
         plan=plan, blocking_issues=rules.blocking_issues(plan),
         source_url=store.signed_url(plan.source_file_id) if plan.source_file_id else None,
         package_urls={asset_id: url for asset_id, url in urls.items() if url},
-        audio=[to_asset(audio, store) for audio in current.values()])
+        audio=[to_asset(audio, store) for audio in current.values()],
+        published_version=latest.version_number if latest else None, archived=row.archived)
 
 
 def require_approved_plan(row: PlanRow) -> None:
@@ -66,9 +67,14 @@ def save_with_image(row: PlanRow, store: Store, expected_revision: int, file: Up
 
 @router.get("/plans", response_model=list[m.PlanSummary], operation_id="list_plans")
 def list_plans(user_id: str = Depends(require_user), store: Store = Depends(get_store)):
-    return [m.PlanSummary(id=r.id, reference_code=r.draft.reference_code,
-                          status=recordings_and_status(r, store)[1], draft_revision=r.draft.draft_revision)
-            for r in store.list_plans(user_id)]
+    summaries = []
+    for r in store.list_plans(user_id):
+        _, status, latest = plan_facts(r, store)
+        summaries.append(m.PlanSummary(
+            id=r.id, reference_code=r.draft.reference_code, status=status,
+            draft_revision=r.draft.draft_revision,
+            published_version=latest.version_number if latest else None, archived=r.archived))
+    return summaries
 
 
 @router.post("/plans", response_model=m.PlanResponse, status_code=201, operation_id="create_plan")
@@ -187,16 +193,52 @@ def approve_audio(audio_id: str, data: m.Revision, user_id: str = Depends(requir
     return to_asset(store.approve_audio(audio_id, data.expected_revision, user_id), store)
 
 
-@router.post("/plans/{plan_id}/publish", response_model=m.Published, operation_id="publish", dependencies=OWNED)
-def publish(plan_id: str, data: m.Revision):
-    return m.Published(version_number=1)
+@router.post("/plans/{plan_id}/publish", response_model=m.Published, operation_id="publish")
+def publish(data: m.Revision, row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store)):
+    require_revision(row, data.expected_revision)
+    existing = store.get_published(row.id, data.expected_revision)
+    if existing:  # sending the same request again is safe
+        return m.Published(version_number=existing.version_number)
+    if row.archived:
+        raise ApiError(422, "INVALID_INPUT", "This plan is archived.")
+    require_approved_plan(row)
+    blocking = rules.blocking_issues(row.draft)
+    if blocking:
+        raise ApiError(422, "REVIEW_REQUIRED", "Resolve the flagged items before publishing.",
+                       field_ids=[issue.field_id for issue in blocking])
+    current = current_audio(row.draft, store.list_audio(row.id))
+    unheard = [f"{med.id}.instructions.{item.id}.audio" for med in row.draft.medications
+               for item in med.instructions
+               if item.id not in current or not is_approved(current[item.id])]
+    if unheard:
+        raise ApiError(422, "REVIEW_REQUIRED", "Every sentence needs an approved recording.",
+                       field_ids=unheard)
+    created = store.publish(row.id, data.expected_revision, snapshot(row.draft, current))
+    return m.Published(version_number=created.version_number)
 
 
-@router.get("/plans/{plan_id}/patient", response_model=m.PatientView, operation_id="patient_view", dependencies=OWNED)
-def patient_view(plan_id: str):
-    return load("patient_view.json")
+@router.get("/plans/{plan_id}/patient", response_model=m.PatientView, operation_id="patient_view")
+def patient_view(row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store)):
+    latest = None if row.archived else store.latest_published(row.id)
+    if latest is None:
+        raise ApiError(404, "NOT_FOUND", "Nothing is published for this plan.")
+    medications = []
+    for med in latest.payload["medications"]:
+        photo = store.signed_url(med["package_photo_id"])
+        items = [(item, store.audio_url(item["audio_path"])) for item in med["instructions"]]
+        if not photo or not all(url for _, url in items):
+            raise ApiError(503, "PROVIDER_UNAVAILABLE", "A file for this plan is missing.",
+                           retryable=True)
+        medications.append(m.PatientMedication(id=med["id"], package_photo_url=photo, instructions=[
+            m.PatientInstruction(id=item["id"], quantity=item["quantity"], unit=item["unit"],
+                                 time_period=item["time_period"],
+                                 meal_relation=item["meal_relation"], audio_url=url)
+            for item, url in items]))
+    return m.PatientView(version_id=latest.id, version_number=latest.version_number,
+                         medications=medications)
 
 
-@router.post("/plans/{plan_id}/archive", response_model=m.Archived, operation_id="archive", dependencies=OWNED)
-def archive(plan_id: str):
+@router.post("/plans/{plan_id}/archive", response_model=m.Archived, operation_id="archive")
+def archive(row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store)):
+    store.archive(row.id)
     return m.Archived(archived=True)

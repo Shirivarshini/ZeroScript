@@ -1,4 +1,5 @@
 """Where plans and private files live. MemoryStore is for tests and local runs."""
+import copy
 import threading
 import uuid
 from dataclasses import dataclass, replace
@@ -36,6 +37,15 @@ class AudioRow:
     approved_revision: int | None = None
 
 
+@dataclass
+class PublishedRow:
+    id: str
+    plan_id: str
+    draft_revision: int
+    version_number: int
+    payload: dict
+
+
 class Store(Protocol):
     def create_plan(self, owner_id: str, reference_code: str) -> PlanRow: ...
     def list_plans(self, owner_id: str) -> list[PlanRow]: ...
@@ -61,6 +71,12 @@ class Store(Protocol):
         ...
     def approve_audio(self, audio_id: str, draft_revision: int, reviewer_id: str) -> AudioRow: ...
     def audio_url(self, path: str) -> str: ...
+    def publish(self, plan_id: str, draft_revision: int, payload: dict) -> PublishedRow:
+        """Add the next version, or return the one already made for this revision."""
+        ...
+    def get_published(self, plan_id: str, draft_revision: int) -> PublishedRow | None: ...
+    def latest_published(self, plan_id: str) -> PublishedRow | None: ...
+    def archive(self, plan_id: str) -> None: ...
 
 
 def new_id() -> str:
@@ -74,6 +90,7 @@ class MemoryStore:
         self._lock = threading.Lock()
         self.verifications: list[tuple[str, int, str]] = []
         self._audio: dict[str, AudioRow] = {}
+        self._published: list[PublishedRow] = []
 
     def _copy(self, row: PlanRow) -> PlanRow:
         return replace(row, draft=row.draft.model_copy(deep=True))
@@ -167,7 +184,32 @@ class MemoryStore:
     def audio_url(self, path):
         return f"memory://{path}"
 
+    def publish(self, plan_id, draft_revision, payload):
+        with self._lock:
+            existing = self.get_published(plan_id, draft_revision)
+            if existing:
+                return existing
+            number = 1 + max((v.version_number for v in self._published if v.plan_id == plan_id),
+                             default=0)
+            row = PublishedRow(new_id(), plan_id, draft_revision, number, copy.deepcopy(payload))
+            self._published.append(row)
+            return copy.deepcopy(row)
+
+    def get_published(self, plan_id, draft_revision):
+        return next((copy.deepcopy(v) for v in self._published
+                     if (v.plan_id, v.draft_revision) == (plan_id, draft_revision)), None)
+
+    def latest_published(self, plan_id):
+        mine = [v for v in self._published if v.plan_id == plan_id]
+        return copy.deepcopy(max(mine, key=lambda v: v.version_number)) if mine else None
+
+    def archive(self, plan_id):
+        self._plans[plan_id].archived = True
+
     # test helpers
+    def published_count(self, plan_id: str) -> int:
+        return sum(1 for v in self._published if v.plan_id == plan_id)
+
     def asset_count(self) -> int:
         return len(self._assets)
 

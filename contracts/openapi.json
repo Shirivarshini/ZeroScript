@@ -2688,6 +2688,11 @@
               }
             ],
             "title": "Published Version"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
           }
         },
         "type": "object",
@@ -2733,6 +2738,11 @@
               }
             ],
             "title": "Published Version"
+          },
+          "archived": {
+            "type": "boolean",
+            "title": "Archived",
+            "default": false
           }
         },
         "type": "object",

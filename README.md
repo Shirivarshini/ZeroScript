@@ -4,8 +4,8 @@ Turns a reviewed prescription into a picture and voice medication plan. All data
 See `PRD.md` and `docs/superpowers/`.
 
 **Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, image
-uploads, reading the prescription with Gemini, saving edits, Tamil sentences, approval and audio.
-Publishing, the patient view and Show Me still return sample data.
+uploads, reading the prescription with Gemini, saving edits, Tamil sentences, approval, audio,
+publishing, the patient view and archiving. Show Me still returns sample data.
 
 ## Run the server
 ```powershell
@@ -40,6 +40,10 @@ Check saving and approval with `python scripts/check_review.py`. The Tamil sente
 voices. `python scripts/check_audio.py` records, approves and saves samples to `audio-samples/`.
 After the wording is reviewed, `python scripts/make_clips.py` records the seven fixed clips into
 `frontend/public/clips/`. Both use ElevenLabs credit.
+
+## Publishing
+`python scripts/check_publish.py` publishes a plan, opens the patient view, edits the plan and
+archives it. It records one sentence, which uses a little ElevenLabs credit.
 
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.

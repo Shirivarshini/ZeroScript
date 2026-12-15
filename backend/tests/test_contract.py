@@ -31,8 +31,8 @@ ROUTES = [
     ("POST", "/api/plans/demo-plan-001/audio",
      {"json": {"expected_revision": 5, "instruction_id": "demo-instruction-a"}}, 422),
     ("POST", "/api/audio/demo-audio-a/approve", {"json": {"expected_revision": 5}}, 404),
-    ("POST", "/api/plans/demo-plan-001/publish", {"json": {"expected_revision": 1}}, 200),
-    ("GET", "/api/plans/demo-plan-001/patient", {}, 200),
+    ("POST", "/api/plans/demo-plan-001/publish", {"json": {"expected_revision": 5}}, 422),  # not approved
+    ("GET", "/api/plans/demo-plan-001/patient", {}, 404),  # nothing published
     ("POST", "/api/plans/demo-plan-001/checks", {}, 201),
     ("POST", "/api/checks/demo-session-1/answers", {"json": {"question_id": "q1", "choice_id": "decoy"}}, 200),
     ("GET", "/api/plans/demo-plan-001/checks", {}, 200),

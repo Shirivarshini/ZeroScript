@@ -29,3 +29,17 @@ def to_asset(row: AudioRow, store: Store) -> m.AudioAsset:
                         provider=row.provider,
                         status="approved" if is_approved(row) else "generated",
                         url=store.audio_url(row.path))
+
+
+def snapshot(plan: m.PlanDraft, current: dict[str, AudioRow]) -> dict:
+    """What the patient sees for one published version. It never changes after publishing.
+
+    Holds file references, not links: links are signed again each time the plan is opened.
+    """
+    return {"language": plan.language, "medications": [{
+        "id": med.id, "package_photo_id": med.package_photo_id,
+        "instructions": [{
+            "id": item.id, "quantity": item.quantity, "unit": item.unit,
+            "time_period": item.time_period, "meal_relation": item.meal_relation,
+            "audio_id": current[item.id].id, "audio_path": current[item.id].path}
+            for item in med.instructions]} for med in plan.medications]}

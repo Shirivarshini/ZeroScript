@@ -5,7 +5,7 @@ from postgrest import APIError
 from supabase import Client
 
 from app.models import PlanDraft
-from app.store import SIGNED_URL_SECONDS, AudioRow, PlanRow, StaleRevision, new_id
+from app.store import SIGNED_URL_SECONDS, AudioRow, PlanRow, PublishedRow, StaleRevision, new_id
 
 BUCKET = "private"
 
@@ -16,6 +16,10 @@ def _row(data: dict) -> PlanRow:
     return PlanRow(id=data["id"], owner_id=data["owner_id"], draft=draft,
                    approved_revision=data["approved_revision"],
                    archived=data["archived_at"] is not None)
+
+
+def _published(data: dict) -> PublishedRow:
+    return PublishedRow(**{name: data[name] for name in PublishedRow.__dataclass_fields__})
 
 
 def _audio(data: dict) -> AudioRow:
@@ -166,3 +170,38 @@ class SupabaseStore:
     def audio_url(self, path):
         return self.client.storage.from_(BUCKET).create_signed_url(
             path, SIGNED_URL_SECONDS)["signedURL"]
+
+    def get_published(self, plan_id, draft_revision):
+        data = self._table("published_versions").select("*").eq("plan_id", plan_id).eq(
+            "draft_revision", draft_revision).limit(1).execute().data
+        return _published(data[0]) if data else None
+
+    def latest_published(self, plan_id):
+        data = self._table("published_versions").select("*").eq("plan_id", plan_id).order(
+            "version_number", desc=True).limit(1).execute().data
+        return _published(data[0]) if data else None
+
+    def publish(self, plan_id, draft_revision, payload):
+        for _ in range(3):
+            top = self._table("published_versions").select("version_number").eq(
+                "plan_id", plan_id).order("version_number", desc=True).limit(1).execute().data
+            number = (top[0]["version_number"] if top else 0) + 1
+            try:
+                saved = self._table("published_versions").insert({
+                    "id": new_id(), "plan_id": plan_id, "draft_revision": draft_revision,
+                    "version_number": number, "payload": payload}).execute().data
+                return _published(saved[0])
+            except APIError as error:
+                if error.code != "23505":
+                    raise
+                # This revision was published a moment ago, or another version took the number.
+                existing = self.get_published(plan_id, draft_revision)
+                if existing:
+                    return existing
+        raise RuntimeError("could not number the new version")
+
+    def archive(self, plan_id):
+        self._table("plans").update({
+            "archived_at": datetime.now(timezone.utc).isoformat(),
+            "updated_at": datetime.now(timezone.utc).isoformat(),
+        }).eq("id", plan_id).execute()

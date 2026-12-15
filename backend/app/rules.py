@@ -30,11 +30,16 @@ def blocking_issues(plan: PlanDraft) -> list[BlockingIssue]:
 
 
 def plan_status(plan: PlanDraft, approved_revision: int | None = None,
-                audio_approved: dict[str, bool] | None = None) -> Status:
-    """Worked out from stored facts, never set by a client. S6 adds "published".
+                audio_approved: dict[str, bool] | None = None,
+                published_revision: int | None = None) -> Status:
+    """Worked out from stored facts, never set by a client.
+
+    published_revision: the revision of the newest published version, if any.
 
     audio_approved: for each instruction with a current recording, whether it is approved.
     """
+    if published_revision == plan.draft_revision:
+        return "published"
     if approved_revision == plan.draft_revision:
         wanted = [i.id for med in plan.medications for i in med.instructions]
         recorded = audio_approved or {}

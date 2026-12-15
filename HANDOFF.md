@@ -12,18 +12,19 @@ checked).
 | S3: Gemini extraction | Done; passed with real Gemini on one test image |
 | S4: saving, Tamil sentences, approval | Done; passed on the real project |
 | S5: audio | Done; `check_audio.py` passed 19 of 19 with real ElevenLabs. Tamil quality not yet judged |
-| S6: publishing, patient view, archive | Next; not started |
+| S6: publishing, patient view, archive | Done; `check_publish.py` passed on the real project (user's report, 2026-12-15) |
 | S7: Show Me, S8: final checks | Not started |
 | F's screen tasks | Status not known here |
 
 **Nothing is committed, pushed or deployed.** Neither `main` nor `feat/server-contract` has a commit,
-so all work sits only on one computer, under OneDrive. In the worktree, the git index holds S1 to S5.
+so all work sits only on one computer, under OneDrive. In the worktree, the git index holds S1 to S6.
 Git trees saved for separate commits:
 - S1: `6faff31fa3607ac368e7eb52fe9e3fb61e8e19cd`
 - S1 plus S2: `3d64fa3384a6e414f552d44e97b7f5bf89befbd6`
 - S1 to S3: `b5004907c4037eb0a93f22a740c1afe0eecc186a`
 - S1 to S4: `39b732836ae8b7439af924d964083b0b2a512ebf`
-- S1 to S5: `95f36ca86cb9797cac58e82d110bbf2d3e5e5eed`
+- S1 to S5: `26dc22c10e28eb91798a422cb663806e1b0fadfe`
+- S1 to S6: `0826ec2bf2718687209679432062d03036917ff2`
 
 The trees are unreferenced, so make the commits within two weeks.
 
@@ -72,14 +73,24 @@ Each checkout has its own untracked `.gitignore` copy.
 
 ## Pending, next step first
 1. **Get approval, then commit and push:** `PRD.md`, `docs/`, `.gitignore` to `main`; then put
-   `feat/server-contract` on top of it (it was created as an orphan branch): the five trees in order,
-   then the working files. Everything pushed is public.
+   `feat/server-contract` on top of it (it was created as an orphan branch): the six trees in order,
+   then any later working files. Everything pushed is public.
 2. **Get `tamil-review.md` checked** by a Tamil speaker: the 48 sentences, the 7 clips, and the
    voice (listen to `audio-samples/`). The voice is English-made, so the accent may be a problem;
    ElevenLabs' voice library has Tamil voices and no code change is needed to switch.
 3. **After that review, run `scripts/make_clips.py`** to record the clips into
    `frontend/public/clips/`. The `intro` clip must match F's actual pictures.
-4. **S6:** publishing, patient view, archive (plan, task S6).
+4. **S7:** Show Me (plan, task S7): two picture questions, answer recording, retry with rearranged
+   choices, help request, results list, and an ownership check on the answer route.
+
+   Added in S6 (done): publish, patient view and archive routes; `published_versions` snapshots;
+   `backend/scripts/check_publish.py`, `backend/tests/test_publish.py`.
+   - **Contract change:** `PlanResponse` and `PlanSummary` gained `archived: bool` (default false).
+     F must regenerate types; F's zip was rebuilt with the new `openapi.json`.
+   - A published snapshot stores file references, not links; links are signed on every open.
+   - Publishing the same revision again returns the same version. Editing a published plan makes a
+     new draft; the patient keeps seeing the last published version until a new one is published.
+   - An archived plan has no patient view and cannot be published again; there is no un-archive.
 5. **Delete the old Supabase secret key** if not done: it was pasted into a chat on 2026-12-15.
 6. **Deploy to Render** (settings in `README.md`, including the three `ELEVENLABS_*` and two
    `GEMINI_*` values) and check the public `/health`. S1 is done then.
@@ -90,7 +101,10 @@ Each checkout has its own untracked `.gitignore` copy.
    - Save only when something changed: every save removes approval.
    - Renaming a medicine clears its identity tick.
    - `PlanResponse.audio` lists only recordings that match the current approved draft.
-   - Routes not yet built return the demo plan's data even on a real plan; stay on sample data.
+   - `PlanResponse` and `PlanSummary` have a new `archived` field: regenerate types.
+   - After any edit, every recording needs approving again, including unchanged ones. Ask for each
+     recording again (unchanged ones are free), then approve each, then publish.
+   - Show Me routes still return the demo plan's data even on a real plan; stay on sample data.
 8. **Remaining hour-0 items:** confirm the three-AI-tool rule; name the Tamil reviewer.
 
 Optional: add an empty `APP_MODE=` line to `backend/.env.example` by hand (a permission rule blocks
@@ -116,11 +130,13 @@ In the worktree:
 - `backend/app/routes/plans.py`, `backend/app/routes/checks.py`
 - `backend/scripts/run_server.py`, `backend/scripts/check_supabase.py`,
   `backend/scripts/check_gemini.py`, `backend/scripts/check_review.py`,
-  `backend/scripts/check_audio.py`, `backend/scripts/make_clips.py`,
+  `backend/scripts/check_audio.py`, `backend/scripts/check_publish.py`,
+  `backend/scripts/make_clips.py`,
   `backend/scripts/tamil_review.py`
 - `backend/tests/conftest.py`, `backend/tests/test_contract.py`, `backend/tests/test_plans.py`,
   `backend/tests/test_store_supabase.py`, `backend/tests/test_extraction.py`,
-  `backend/tests/test_review.py`, `backend/tests/test_audio.py`
+  `backend/tests/test_review.py`, `backend/tests/test_audio.py`,
+  `backend/tests/test_publish.py`
 - `backend/requirements.txt`, `backend/.env.example`
 
 ## Commands and results
@@ -128,7 +144,8 @@ Run from `backend/`; `.venv/Scripts/python.exe` is the Python with the libraries
 
 | Command | Result |
 |---|---|
-| `python -m pytest` | 108 passed, 30 library deprecation warnings, exit 0 |
+| `python -m pytest` | 122 passed, 38 library deprecation warnings, exit 0 |
+| `python scripts/check_publish.py` | All `PASS` on the real project (user's report) |
 | `python -m app.export_openapi` | Exit 0, `contracts/openapi.json` unchanged |
 | `python scripts/run_server.py` | Serves on `http://127.0.0.1:8000`; fails if an old server holds the port |
 | `python scripts/tamil_review.py` | Writes `tamil-review.md` with 48 sentences and 7 clips |
@@ -138,8 +155,8 @@ Run from `backend/`; `.venv/Scripts/python.exe` is the Python with the libraries
 | `python scripts/check_audio.py` | 19 of 19 `PASS` on the real services (user's screenshot) |
 | `python scripts/make_clips.py` | Passed against a local stand-in only; not run for real |
 
-Browser tests in memory mode with stand-ins (2026-12-15): extraction, review and audio flows,
-including every provider failure, behaved as expected. No repeatable browser test is in the repo. No
+Browser tests in memory mode with stand-ins (2026-12-15): extraction, review, audio and publishing
+flows, including every provider failure, behaved as expected. No repeatable browser test is in the repo. No
 type check or lint is configured.
 
 ## Known risks and unverified claims
@@ -147,12 +164,12 @@ type check or lint is configured.
   assistant, and nobody who speaks Tamil has listened to the audio.
 - Gemini accuracy rests on one clean, computer-drawn prescription. Handwriting and photos are
   untested.
-- **Stubs:** publish, patient view, Show Me and archive return sample data. The answer route does not
-  check ownership yet (S7).
+- **Stubs:** Show Me routes return sample data, and the answer route does not check ownership yet (S7).
+- After each edit the pharmacist must re-approve every recording (per the PRD); this is tedious unless
+  F's screen offers one "check recordings" step.
+- Snapshots keep pointing at the stored photo and audio files, so those files must never be deleted.
 - The live project got its table permissions from a separate `grant` statement. The corrected
   `001_init.sql` has not been run from scratch on a new project.
-- **F's zip is stale** for the plan (deploy settings, `INTERNAL_ERROR`) and `openapi.json`
-  (3-medicine limit).
 - Render deployment, Linux and `PYTHON_VERSION=3.13.7` there are untested.
 - F's setup commands and type generation have not been run.
 - If Adaption must run inside the product, the schedule gets very tight.

@@ -56,6 +56,7 @@ class PlanResponse(BaseModel):
     package_urls: dict[str, str] = {}   # package_photo_id -> signed URL
     audio: list[AudioAsset] = []
     published_version: int | None = None
+    archived: bool = False
 
 class PlanSummary(BaseModel):
     id: str
@@ -63,6 +64,7 @@ class PlanSummary(BaseModel):
     status: Status
     draft_revision: int
     published_version: int | None = None
+    archived: bool = False
 
 class PatientInstruction(BaseModel):
     id: str

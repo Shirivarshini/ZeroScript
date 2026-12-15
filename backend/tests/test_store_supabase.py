@@ -180,3 +180,42 @@ def test_audio_approval_only_applies_to_the_same_revision(fake):
     with pytest.raises(StaleRevision):
         store.approve_audio("a1", 1, "u1")
     assert server.requests[0][2]["draft_revision"] == ["eq.1"]
+
+
+VERSION = {"id": "v1", "plan_id": "p1", "draft_revision": 2, "version_number": 1,
+           "payload": {"medications": []}}
+
+
+def test_publishing_numbers_the_next_version(fake):
+    server, store = fake
+    server.replies += [[{"version_number": 3}], [{**VERSION, "version_number": 4}]]
+    assert store.publish("p1", 5, {"medications": []}).version_number == 4
+    lookup, insert = server.requests
+    assert lookup[2]["order"] == ["version_number.desc"] and lookup[2]["limit"] == ["1"]
+    assert json.loads(insert[3])["version_number"] == 4 and json.loads(insert[3])["draft_revision"] == 5
+
+
+def test_publishing_the_same_revision_again_returns_the_first_version(fake):
+    server, store = fake
+    taken = (409, {"code": "23505", "message": "duplicate", "details": None, "hint": None})
+    server.replies += [[], taken, [VERSION]]
+    assert store.publish("p1", 2, {"medications": []}).id == "v1"
+    assert server.requests[-1][2]["draft_revision"] == ["eq.2"]
+
+
+def test_two_publishes_racing_for_a_number_retry_with_the_next(fake):
+    server, store = fake
+    taken = (409, {"code": "23505", "message": "duplicate", "details": None, "hint": None})
+    server.replies += [[], taken, [], [], [{**VERSION, "version_number": 2}]]
+    assert store.publish("p1", 3, {"medications": []}).version_number == 2
+
+
+def test_latest_version_and_archive(fake):
+    server, store = fake
+    server.replies += [[VERSION]]
+    assert store.latest_published("p1").version_number == 1
+    assert server.requests[0][2]["order"] == ["version_number.desc"]
+    server.replies += [[{**ROW, "archived_at": "2026-12-15T00:00:00Z"}]]
+    store.archive("p1")
+    assert server.requests[1][:2] == ("PATCH", "/rest/v1/plans")
+    assert "archived_at" in json.loads(server.requests[1][3])
