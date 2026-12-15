@@ -50,6 +50,20 @@ archives it. It records one sentence, which uses a little ElevenLabs credit.
 questions with wrong answers, a retry and a help request. It records two sentences, which uses a
 little ElevenLabs credit.
 
+## Final checks
+Run these when everything is set up; each says `PASS` or `FAIL` and stops at the first failure.
+- `python scripts/check_privacy.py`: nothing in the database or storage can be read around the
+  server, and files open only through the server's signed links (real project; needs the server).
+- `python scripts/evaluate_extraction.py --model <name>`: reads 24 fictional prescriptions and writes
+  `evaluation-results.md` (accuracy, missing information, flags, timing). Add `--audio` to time
+  recording and `--showme` to include Show Me results. Uses Gemini quota; takes a few minutes.
+- `python scripts/check_deployed.py <server address> <website address>`: after deploying, from every
+  laptop used at judging. Uses no credit.
+
+## AI tools
+Gemini reads the prescription and ElevenLabs speaks the reviewed sentences; both run inside the
+product. **Adaption is not used.** If the event requires a third live tool, this is not met yet.
+
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.
 

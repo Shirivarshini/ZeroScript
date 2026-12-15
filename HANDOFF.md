@@ -14,7 +14,7 @@ checked).
 | S5: audio | Done; passed 19 of 19 with real ElevenLabs. Tamil quality not yet judged |
 | S6: publishing, patient view, archive | Done; passed on the real project |
 | S7: Show Me | Done; passed on the real project |
-| S8: final checks | Not started |
+| S8: final checks | Scripts written and tried on stand-ins; not run on the real services; deployment and two-laptop check not done |
 | F's screen tasks | Status not known here |
 
 The whole server journey now works: upload, read, edit, approve, record, publish, patient view, Show
@@ -22,7 +22,7 @@ Me, results, archive. Every `check_*.py` script has passed against the real serv
 user, 2026-12-15).
 
 **Nothing is committed, pushed or deployed.** Neither `main` nor `feat/server-contract` has a commit,
-so all work sits only on one computer, under OneDrive. In the worktree, the git index holds S1 to S7.
+so all work sits only on one computer, under OneDrive. In the worktree, the git index holds S1 to S7; the S8 scripts are unstaged or untracked.
 Git trees saved for separate commits, in order:
 - S1: `6faff31fa3607ac368e7eb52fe9e3fb61e8e19cd`
 - S1 plus S2: `3d64fa3384a6e414f552d44e97b7f5bf89befbd6`
@@ -30,7 +30,7 @@ Git trees saved for separate commits, in order:
 - S1 to S4: `39b732836ae8b7439af924d964083b0b2a512ebf`
 - S1 to S5: `26dc22c10e28eb91798a422cb663806e1b0fadfe`
 - S1 to S6: `0c934f42d032c7cd7ebcafb3499b09d5d8c67d8b`
-- S1 to S7: `4cd7c78ef9f818420b671683a55674d82a1e6f86`
+- S1 to S7: `d98028241a5c4611ecacf38b237e7bb443f8ca8e`
 
 The trees are unreferenced, so make the commits within two weeks.
 
@@ -98,9 +98,16 @@ Each checkout has its own untracked `.gitignore` copy.
      approve each, then publish.
    - Show Me: start a session after publishing; on a wrong answer play `try_again`, then the replay;
      on `help` play the replay, then `ask_pharmacist`; on 409 `STALE_VERSION` start a new session.
-7. **S8:** final checks (plan, hours 6 to 8): run the deployed shared-deployment check on two
-   laptops, confirm private files stay private, write the measured results with sample size and
-   limits (PRD 23), and run the README setup from scratch.
+7. **Finish S8** (scripts exist; run them, in this order, with the server started by
+   `scripts/run_server.py`):
+   - `scripts/check_privacy.py` on the real project (privacy of data and files).
+   - `scripts/evaluate_extraction.py --model <GEMINI_MODEL> --audio` to write `evaluation-results.md`
+     with real numbers; later add `--showme` once people have used Show Me. Do not hand-edit the numbers.
+   - After deploying: `scripts/check_deployed.py <server> <website>` from each judging laptop, plus
+     `check_supabase.py` and `check_showme.py` with `API_URL` pointing at the deployed server.
+   - Clean install: done 2026-12-15 on a copy of the committable files (145 tests pass from
+     `requirements.txt` alone).
+   - README states plainly that Adaption is not used.
 8. **Remaining hour-0 items:** confirm the three-AI-tool rule (decides whether the Adaption experiment
    is needed); name the Tamil reviewer.
 
@@ -128,7 +135,9 @@ In the worktree:
 - `backend/scripts/run_server.py`, `backend/scripts/check_supabase.py`,
   `backend/scripts/check_gemini.py`, `backend/scripts/check_review.py`,
   `backend/scripts/check_audio.py`, `backend/scripts/check_publish.py`,
-  `backend/scripts/check_showme.py`, `backend/scripts/make_clips.py`,
+  `backend/scripts/check_showme.py`, `backend/scripts/check_privacy.py`,
+  `backend/scripts/check_deployed.py`, `backend/scripts/evaluate_extraction.py`,
+  `backend/scripts/make_clips.py`,
   `backend/scripts/tamil_review.py`
 - `backend/tests/conftest.py`, `backend/tests/test_contract.py`, `backend/tests/test_plans.py`,
   `backend/tests/test_store_supabase.py`, `backend/tests/test_extraction.py`,
@@ -152,6 +161,8 @@ Run from `backend/`; `.venv/Scripts/python.exe` is the Python with the libraries
 | `python scripts/check_publish.py` | All `PASS` on the real project (user's report) |
 | `python scripts/check_showme.py` | All `PASS` on the real project (user's report) |
 | `python scripts/make_clips.py` | Passed against a local stand-in only; not run for real |
+| Clean install from `requirements.txt` in a fresh copy | Installed, 145 passed, data format unchanged, server started on the README's memory-mode command |
+| `check_privacy.py`, `evaluate_extraction.py`, `check_deployed.py` | Tried on stand-ins only (privacy failed on an insecure stand-in and passed on a secure one, as intended) |
 
 Browser tests in memory mode with stand-ins (2026-12-15) covered extraction, review, audio,
 publishing and Show Me (35 steps), including every provider failure, double taps and stale versions;
@@ -172,5 +183,7 @@ configured.
   `001_init.sql` has not been run from scratch on a new project.
 - Render deployment, Linux and `PYTHON_VERSION=3.13.7` there are untested.
 - F's setup commands and type generation have not been run, and F's screens are unseen.
-- If Adaption must run inside the product, the schedule gets very tight.
+- **Adaption is not integrated.** The README says so. If the event requires three live AI tools, that
+  requirement is unmet.
+- The measured results will rest on typed, computer-drawn English prescriptions and 24 samples.
 - Without a Tamil reviewer by about hour 2, the hour-4 publishing checkpoint will slip.
