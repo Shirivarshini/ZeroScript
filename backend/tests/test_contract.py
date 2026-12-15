@@ -13,7 +13,7 @@ AUTH = {"Authorization": "Bearer test-token"}
 client = TestClient(app)
 
 PNG = ("x.png", image_bytes(), "image/png")
-MEDS = [{"id": "demo-med-a"}]
+MEDS = [{"id": "", "medicine_name": "FICTIONAL"}]
 
 # method, path, request kwargs, expected status
 ROUTES = [
@@ -25,8 +25,9 @@ ROUTES = [
     ("POST", "/api/plans/demo-plan-001/package-photo",
      {"files": {"file": PNG}, "data": {"expected_revision": "2", "medication_id": "demo-med-a"}}, 200),
     ("POST", "/api/plans/demo-plan-001/extract", {"json": {"expected_revision": 3}}, 200),
-    ("PATCH", "/api/plans/demo-plan-001", {"json": {"expected_revision": 1, "medications": MEDS}}, 200),
-    ("POST", "/api/plans/demo-plan-001/verify", {"json": {"expected_revision": 1}}, 200),
+    ("PATCH", "/api/plans/demo-plan-001", {"json": {"expected_revision": 4, "medications": MEDS}}, 200),
+    # No photo or confirmed identity yet, so approval is refused.
+    ("POST", "/api/plans/demo-plan-001/verify", {"json": {"expected_revision": 5}}, 422),
     ("POST", "/api/plans/demo-plan-001/audio",
      {"json": {"expected_revision": 1, "instruction_id": "demo-instruction-a"}}, 200),
     ("POST", "/api/audio/demo-audio-a/approve", {"json": {"expected_revision": 1}}, 200),

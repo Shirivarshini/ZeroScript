@@ -15,6 +15,7 @@ from pydantic import BaseModel, ValidationError
 
 from app.errors import ApiError
 from app.models import Instruction, MealRelation, Medication, TimePeriod
+from app.scripts_ta import build_script
 from app.store import new_id
 
 logger = logging.getLogger(__name__)
@@ -148,7 +149,9 @@ def to_medications(result: Extraction) -> list[Medication]:
                 issues = list(dict.fromkeys([*issues, "UNSUPPORTED_SCHEDULE"]))
             instructions.append(Instruction(
                 id=new_id(), quantity=quantity, unit=item.unit,
-                time_period=item.time_period, meal_relation=item.meal_relation))
+                time_period=item.time_period, meal_relation=item.meal_relation,
+                spoken_script=build_script(quantity, item.unit, item.time_period,
+                                           item.meal_relation)))
         medications.append(Medication(
             id=new_id(), source_text=found.source_text, medicine_name=found.medicine_name,
             duration_text=found.duration_text, instructions=instructions, review_issues=issues))

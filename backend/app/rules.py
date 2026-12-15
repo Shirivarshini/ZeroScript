@@ -29,6 +29,8 @@ def blocking_issues(plan: PlanDraft) -> list[BlockingIssue]:
     return out
 
 
-def plan_status(plan: PlanDraft) -> Status:
-    """S4 to S6 add the later states."""
+def plan_status(plan: PlanDraft, approved_revision: int | None = None) -> Status:
+    """Worked out from stored facts, never set by a client. S5 and S6 add the later states."""
+    if approved_revision == plan.draft_revision:
+        return "verified"
     return "review_required" if plan.source_file_id or plan.medications else "draft"

@@ -92,7 +92,7 @@ def test_result_becomes_an_editable_draft_with_server_ids():
     assert first["medicine_name"] == "FICTIONAL MEDICINE A"
     assert first["source_text"].startswith("FICTIONAL MEDICINE A")
     assert first["identity_verified"] is False and first["package_photo_id"] is None
-    assert first["instructions"][0]["spoken_script"] is None
+    assert first["instructions"][0]["spoken_script"].startswith("காலையில்")
     assert len({first["id"], other["id"], first["instructions"][0]["id"],
                 other["instructions"][0]["id"]}) == 4
     assert {"PHOTO_MISSING", "IDENTITY_REVIEW_REQUIRED"} <= {i["code"] for i in body["blocking_issues"]}

@@ -4,8 +4,8 @@ Turns a reviewed prescription into a picture and voice medication plan. All data
 See `PRD.md` and `docs/superpowers/`.
 
 **Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, image
-uploads and reading the prescription with Gemini. Saving edits, approval, audio, publishing, the
-patient view and Show Me still return sample data.
+uploads, reading the prescription with Gemini, saving edits, Tamil sentences and approval. Audio,
+publishing, the patient view and Show Me still return sample data.
 
 ## Run the server
 ```powershell
@@ -29,6 +29,11 @@ Tests: `python -m pytest`. After changing the data format: `python -m app.export
 Create an API key in Google AI Studio. `scripts/run_server.py` asks for it and lists the models it
 can use. Check with a fictional prescription: `python scripts/check_gemini.py`. Extraction can take
 up to about 90 seconds, so the website must wait at least that long for this one request.
+
+## Review and approval
+Check saving and approval with `python scripts/check_review.py`. The Tamil sentences in
+`backend/app/scripts_ta.py` are **not yet reviewed**: run `python scripts/tamil_review.py` and give
+`tamil-review.md` to a Tamil speaker before any audio is approved.
 
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.

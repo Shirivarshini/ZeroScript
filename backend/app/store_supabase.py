@@ -90,3 +90,17 @@ class SupabaseStore:
         found = self._table("assets").select("path,content_type").eq("id", asset_id).limit(1).execute().data
         data = self.client.storage.from_(BUCKET).download(found[0]["path"])
         return data, found[0]["content_type"]
+
+    def approve(self, plan_id, expected_revision, reviewer_id):
+        now = datetime.now(timezone.utc).isoformat()
+        # The record first: a plan is never marked approved without saying who approved it.
+        self._table("verifications").upsert({
+            "plan_id": plan_id, "draft_revision": expected_revision,
+            "reviewer_id": reviewer_id, "approved_at": now,
+        }, on_conflict="plan_id,draft_revision").execute()
+        data = self._table("plans").update(
+            {"approved_revision": expected_revision, "updated_at": now}
+        ).eq("id", plan_id).eq("draft_revision", expected_revision).execute().data
+        if not data:
+            raise StaleRevision()
+        return _row(data[0])

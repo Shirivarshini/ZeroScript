@@ -34,6 +34,9 @@ class Store(Protocol):
     def delete_asset(self, asset_id: str) -> None: ...
     def signed_url(self, asset_id: str) -> str | None: ...
     def read_asset(self, asset_id: str) -> tuple[bytes, str]: ...
+    def approve(self, plan_id: str, expected_revision: int, reviewer_id: str) -> PlanRow:
+        """Record the reviewer's approval of exactly this revision."""
+        ...
 
 
 def new_id() -> str:
@@ -45,6 +48,7 @@ class MemoryStore:
         self._plans: dict[str, PlanRow] = {}
         self._assets: dict[str, tuple[str, bytes, str]] = {}
         self._lock = threading.Lock()
+        self.verifications: list[tuple[str, int, str]] = []
 
     def _copy(self, row: PlanRow) -> PlanRow:
         return replace(row, draft=row.draft.model_copy(deep=True))
@@ -88,6 +92,15 @@ class MemoryStore:
     def read_asset(self, asset_id):
         _, data, content_type = self._assets[asset_id]
         return data, content_type
+
+    def approve(self, plan_id, expected_revision, reviewer_id):
+        with self._lock:
+            row = self._plans.get(plan_id)
+            if row is None or row.draft.draft_revision != expected_revision:
+                raise StaleRevision()
+            row.approved_revision = expected_revision
+            self.verifications.append((plan_id, expected_revision, reviewer_id))
+            return self._copy(row)
 
     # test helpers
     def asset_count(self) -> int:

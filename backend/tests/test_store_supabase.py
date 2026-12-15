@@ -131,3 +131,21 @@ def test_source_image_is_read_back_from_the_private_bucket(fake):
     data, content_type = store.read_asset("a")
     assert content_type == "image/jpeg" and b"raw" in data
     assert server.requests[-1][1] == "/storage/v1/object/private/p1/a.jpg"
+
+
+def test_approval_records_the_reviewer_then_marks_that_revision_only(fake):
+    server, store = fake
+    server.replies += [[{}], [{**ROW, "approved_revision": 2}]]
+    assert store.approve("p1", 2, "u1").approved_revision == 2
+    record, update = server.requests
+    assert record[:2] == ("POST", "/rest/v1/verifications")
+    assert record[2]["on_conflict"] == ["plan_id,draft_revision"]
+    assert json.loads(record[3])["reviewer_id"] == "u1"
+    assert update[:2] == ("PATCH", "/rest/v1/plans") and update[2]["draft_revision"] == ["eq.2"]
+
+
+def test_approving_an_old_revision_is_stale(fake):
+    server, store = fake
+    server.replies += [[{}], []]
+    with pytest.raises(StaleRevision):
+        store.approve("p1", 1, "u1")

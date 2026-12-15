@@ -9,6 +9,7 @@ from app.errors import ApiError
 from app.extraction import get_extractor, to_medications
 from app.fixture_data import load
 from app.images import read_image
+from app.review import apply_edits
 from app.routes import api_router
 from app.store import PlanRow, StaleRevision, Store
 
@@ -16,12 +17,8 @@ router = api_router()
 OWNED = [Depends(owned_plan)]  # for routes that are still sample data
 
 
-def sample_plan_response():
-    return load("plan_response.json")
-
-
 def plan_response(row: PlanRow, store: Store) -> m.PlanResponse:
-    plan = row.draft.model_copy(update={"status": rules.plan_status(row.draft)})
+    plan = row.draft.model_copy(update={"status": rules.plan_status(row.draft, row.approved_revision)})
     photo_ids = [med.package_photo_id for med in plan.medications if med.package_photo_id]
     urls = {asset_id: store.signed_url(asset_id) for asset_id in photo_ids}
     return m.PlanResponse(
@@ -57,7 +54,7 @@ def audio_asset(status: str) -> m.AudioAsset:
 @router.get("/plans", response_model=list[m.PlanSummary], operation_id="list_plans")
 def list_plans(user_id: str = Depends(require_user), store: Store = Depends(get_store)):
     return [m.PlanSummary(id=r.id, reference_code=r.draft.reference_code,
-                          status=rules.plan_status(r.draft), draft_revision=r.draft.draft_revision)
+                          status=rules.plan_status(r.draft, r.approved_revision), draft_revision=r.draft.draft_revision)
             for r in store.list_plans(user_id)]
 
 
@@ -120,14 +117,23 @@ def extract(data: m.Revision, row: PlanRow = Depends(owned_plan), store: Store =
     return plan_response(store.save_draft(row.id, data.expected_revision, draft), store)
 
 
-@router.patch("/plans/{plan_id}", response_model=m.PlanResponse, operation_id="save_plan", dependencies=OWNED)
-def save_plan(plan_id: str, data: m.PatchPlan):
-    return sample_plan_response()
+@router.patch("/plans/{plan_id}", response_model=m.PlanResponse, operation_id="save_plan")
+def save_plan(data: m.PatchPlan, row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store)):
+    require_revision(row, data.expected_revision)
+    medications = apply_edits(row.draft.medications, data.medications)
+    draft = row.draft.model_copy(update={"medications": medications})
+    return plan_response(store.save_draft(row.id, data.expected_revision, draft), store)
 
 
-@router.post("/plans/{plan_id}/verify", response_model=m.PlanResponse, operation_id="verify_plan", dependencies=OWNED)
-def verify_plan(plan_id: str, data: m.Revision):
-    return sample_plan_response()
+@router.post("/plans/{plan_id}/verify", response_model=m.PlanResponse, operation_id="verify_plan")
+def verify_plan(data: m.Revision, row: PlanRow = Depends(owned_plan),
+                user_id: str = Depends(require_user), store: Store = Depends(get_store)):
+    require_revision(row, data.expected_revision)
+    blocking = rules.blocking_issues(row.draft)
+    if blocking:
+        raise ApiError(422, "REVIEW_REQUIRED", "Resolve the flagged items before approving.",
+                       field_ids=[issue.field_id for issue in blocking])
+    return plan_response(store.approve(row.id, data.expected_revision, user_id), store)
 
 
 @router.post("/plans/{plan_id}/audio", response_model=m.AudioAsset, operation_id="generate_audio", dependencies=OWNED)
