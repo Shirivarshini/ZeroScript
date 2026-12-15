@@ -18,27 +18,23 @@ checked).
 | F's screen tasks | Status not known here |
 
 The whole server journey now works: upload, read, edit, approve, record, publish, patient view, Show
-Me, results, archive. Every `check_*.py` script has passed against the real services (reported by the
-user, 2026-12-15).
+Me, results, archive. The checks for S2 to S7 (`check_supabase`, `check_gemini`, `check_review`,
+`check_audio`, `check_publish`, `check_showme`) have passed against the real services (reported by the
+user, 2026-12-15). The S8 scripts (`check_privacy`, `evaluate_extraction`, `check_deployed`) have not
+been run for real yet.
 
-**Nothing is committed, pushed or deployed.** Neither `main` nor `feat/server-contract` has a commit,
-so all work sits only on one computer, under OneDrive. In the worktree, the git index holds S1 to S7; the S8 scripts are unstaged or untracked.
-Git trees saved for separate commits, in order:
-- S1: `6faff31fa3607ac368e7eb52fe9e3fb61e8e19cd`
-- S1 plus S2: `3d64fa3384a6e414f552d44e97b7f5bf89befbd6`
-- S1 to S3: `b5004907c4037eb0a93f22a740c1afe0eecc186a`
-- S1 to S4: `39b732836ae8b7439af924d964083b0b2a512ebf`
-- S1 to S5: `26dc22c10e28eb91798a422cb663806e1b0fadfe`
-- S1 to S6: `0c934f42d032c7cd7ebcafb3499b09d5d8c67d8b`
-- S1 to S7: `d98028241a5c4611ecacf38b237e7bb443f8ca8e`
+**Pushed to GitHub on 2026-12-15 as branch `backend`** (https://github.com/Shirivarshini/ZeroScript),
+as nine commits: one per task S1 to S8, then the PRD and design docs. **Not deployed.** The repo's
+default branch is `frontend` (F's work; there is no `main`), and nothing was pushed to it.
 
-The trees are unreferenced, so make the commits within two weeks.
+Commits carry the author `Shirivarshini <ID+Shirivarshini@users.noreply.github.com>` (GitHub's private
+address), not the git-configured personal email, so that email is not published in the public history.
 
 ## Where things are
 | Place | Holds |
 |---|---|
-| Main checkout (`ZeroScript/`, branch `main`) | `PRD.md`, `docs/`, F's zip |
-| Worktree (`ZeroScript/.worktrees/server-contract/`, branch `feat/server-contract`) | `backend/`, `contracts/`, `fixtures/`, `supabase/`, `README.md`, `tamil-review.md`, this file |
+| Main checkout (`ZeroScript/`, no commits) | The original `PRD.md`, `docs/` and F's zip (the zip is ignored by git) |
+| Worktree (`ZeroScript/.worktrees/server-contract/`, branch `backend`) | `backend/`, `contracts/`, `fixtures/`, `supabase/`, `README.md`, `tamil-review.md`, this file |
 | `audio-samples/` in the worktree | Two real test recordings; ignored by git |
 
 Each checkout has its own untracked `.gitignore` copy.
@@ -71,7 +67,7 @@ Each checkout has its own untracked `.gitignore` copy.
   session belongs to one published version (`STALE_VERSION` after a newer one).
 
 ## Completed
-- Design doc, implementation plan, F's start-here note and handoff zip (main checkout).
+- Design doc, implementation plan, F's start-here note (`docs/`) and F's handoff zip (main checkout, not pushed).
 - S1 to S7 as above: 17 `/api` routes, all real (none return sample data), shared error format,
   CORS, data format export (`contracts/openapi.json`), database script with row-level security.
 - Scripts to start the server and to check S2 to S7 against the real services.
@@ -79,9 +75,10 @@ Each checkout has its own untracked `.gitignore` copy.
 - F's zip, rebuilt after S7 with the current data format and a note on server behaviour.
 
 ## Pending, next step first
-1. **Get approval, then commit and push:** `PRD.md`, `docs/`, `.gitignore` to `main`; then put
-   `feat/server-contract` on top of it (it was created as an orphan branch): the seven trees in order,
-   then any later files. Everything pushed is public.
+1. **Bring `backend` and `frontend` together.** Both branches have their own `HANDOFF.md`, `README.md`,
+   `.gitignore`, `PRD.md`, `docs/`, `contracts/openapi.json` and `fixtures/`, so merging will conflict.
+   Decide which copy of each wins (F's branch also has `fixtures/assets/` and `docs/F7-usability-check.md`).
+   Then regenerate F's types from the merged `contracts/openapi.json`. F's branch has not been reviewed here.
 2. **Get `tamil-review.md` checked** by a Tamil speaker: the 48 sentences, the 7 clips, and the
    voice (listen to `audio-samples/`). The voice is English-made, so the accent may be a problem;
    ElevenLabs' voice library has Tamil voices and no code change is needed to switch.
@@ -115,14 +112,12 @@ Optional: add an empty `APP_MODE=` line to `backend/.env.example` by hand (a per
 the assistant from reading that file).
 
 ## File paths (checked to exist)
-In the main checkout, relative to this file's folder:
-- `../../PRD.md`
-- `../../docs/START-HERE-F.md`
-- `../../docs/superpowers/specs/2026-12-14-zeroscript-design.md`
-- `../../docs/superpowers/plans/2026-12-14-zeroscript-plan.md`
+In the main checkout, relative to this file's folder (not in git):
 - `../../ZeroScript-F-handoff.zip`
 
 In the worktree:
+- `PRD.md`, `docs/START-HERE-F.md`, `docs/superpowers/specs/2026-12-14-zeroscript-design.md`,
+  `docs/superpowers/plans/2026-12-14-zeroscript-plan.md`
 - `README.md`, `tamil-review.md`, `contracts/openapi.json`, `fixtures/plan_draft.json`
 - `supabase/migrations/001_init.sql`
 - `audio-samples/instruction-1.mp3`, `audio-samples/instruction-2.mp3`
@@ -162,11 +157,12 @@ Run from `backend/`; `.venv/Scripts/python.exe` is the Python with the libraries
 | `python scripts/check_showme.py` | All `PASS` on the real project (user's report) |
 | `python scripts/make_clips.py` | Passed against a local stand-in only; not run for real |
 | Clean install from `requirements.txt` in a fresh copy | Installed, 145 passed, data format unchanged, server started on the README's memory-mode command |
-| `check_privacy.py`, `evaluate_extraction.py`, `check_deployed.py` | Tried on stand-ins only (privacy failed on an insecure stand-in and passed on a secure one, as intended) |
+| `check_privacy.py`, `evaluate_extraction.py`, `check_deployed.py` | Tried on stand-ins only. Privacy fails on an insecure stand-in and passes on a secure one; it counts only a database or storage refusal as private, so a network or key problem stops it instead of passing. The evaluation's scoring caught every planted mistake |
 
 Browser tests in memory mode with stand-ins (2026-12-15) covered extraction, review, audio,
 publishing and Show Me (35 steps), including every provider failure, double taps and stale versions;
-all behaved as expected. No repeatable browser test is in the repo. No type check or lint is
+all behaved as expected. The whole journey (upload to Show Me results, with one wrong answer) also ran
+twice in the browser, 20 requests each, with identical outcomes. No repeatable browser test is in the repo. No type check or lint is
 configured.
 
 ## Known risks and unverified claims
@@ -186,4 +182,7 @@ configured.
 - **Adaption is not integrated.** The README says so. If the event requires three live AI tools, that
   requirement is unmet.
 - The measured results will rest on typed, computer-drawn English prescriptions and 24 samples.
+  `evaluation-results.md` does not exist yet and must come from a real run, never from a stand-in.
+- The PRD's completion test (the deployed journey twice on the presentation device) cannot happen
+  until Render is deployed and F's screens exist.
 - Without a Tamil reviewer by about hour 2, the hour-4 publishing checkpoint will slip.
