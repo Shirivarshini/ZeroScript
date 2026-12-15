@@ -1,0 +1,22 @@
+import { resolve } from 'node:path'
+import { expect, type Page } from '@playwright/test'
+
+export async function reviewedPlan(page: Page) {
+  await page.goto('/')
+  await page.getByLabel('Create a plan').fill('DEMO-F4')
+  await page.getByRole('button', { name: 'Create plan' }).click()
+  await page.getByRole('button', { name: 'Enter manually' }).click()
+  await page.getByLabel('Medicine name').fill('FICTIONAL TEST TABLET')
+  await page.getByLabel('Duration (professional only)').fill('7 days')
+  await page.getByLabel('Source wording').fill('One tablet in the morning after food.')
+  await page.getByLabel('Quantity').selectOption('1')
+  await page.getByLabel('Unit').selectOption('tablet')
+  await page.getByLabel('Time').selectOption('morning')
+  await page.getByLabel('Food timing').selectOption('after_food')
+  await page.getByLabel('Reviewed spoken script').fill('Reviewed fictional Tamil script')
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await page.getByLabel('Package photograph').setInputFiles(resolve(process.cwd(), '../fixtures/assets/package-a.png'))
+  await page.getByRole('checkbox', { name: 'I verified this package matches the medicine' }).check()
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText('Revision 4', { exact: true })).toBeVisible()
+}

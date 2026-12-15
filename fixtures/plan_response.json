@@ -1,0 +1,89 @@
+{
+  "plan": {
+    "id": "demo-plan-001",
+    "reference_code": "DEMO-001",
+    "draft_revision": 1,
+    "status": "review_required",
+    "language": "ta",
+    "timezone": "Asia/Kolkata",
+    "source_file_id": "fixture-prescription",
+    "medications": [
+      {
+        "id": "demo-med-a",
+        "source_text": "FICTIONAL MEDICINE A: one tablet in the morning after food.",
+        "medicine_name": "FICTIONAL MEDICINE A",
+        "package_photo_id": "fixture-package-a",
+        "identity_verified": false,
+        "duration_text": null,
+        "instructions": [
+          {
+            "id": "demo-instruction-a",
+            "quantity": 1,
+            "unit": "tablet",
+            "time_period": "morning",
+            "meal_relation": "after_food",
+            "spoken_script": null,
+            "review_issues": [
+              "SCRIPT_REVIEW_REQUIRED"
+            ]
+          }
+        ],
+        "review_issues": [
+          "IDENTITY_REVIEW_REQUIRED"
+        ]
+      },
+      {
+        "id": "demo-med-b",
+        "source_text": "FICTIONAL MEDICINE B: one capsule at night.",
+        "medicine_name": "FICTIONAL MEDICINE B",
+        "package_photo_id": "fixture-package-b",
+        "identity_verified": false,
+        "duration_text": null,
+        "instructions": [
+          {
+            "id": "demo-instruction-b",
+            "quantity": 1,
+            "unit": "capsule",
+            "time_period": "night",
+            "meal_relation": "unspecified",
+            "spoken_script": null,
+            "review_issues": [
+              "SCRIPT_REVIEW_REQUIRED"
+            ]
+          }
+        ],
+        "review_issues": [
+          "IDENTITY_REVIEW_REQUIRED"
+        ]
+      }
+    ],
+    "review_issues": [
+      "PROFESSIONAL_REVIEW_REQUIRED"
+    ]
+  },
+  "blocking_issues": [
+    {
+      "code": "IDENTITY_REVIEW_REQUIRED",
+      "field_id": "demo-med-a.identity_verified"
+    },
+    {
+      "code": "SPOKEN_SCRIPT_MISSING",
+      "field_id": "demo-med-a.instructions.demo-instruction-a.spoken_script"
+    },
+    {
+      "code": "IDENTITY_REVIEW_REQUIRED",
+      "field_id": "demo-med-b.identity_verified"
+    },
+    {
+      "code": "SPOKEN_SCRIPT_MISSING",
+      "field_id": "demo-med-b.instructions.demo-instruction-b.spoken_script"
+    }
+  ],
+  "source_url": "/mock/prescription.png",
+  "package_urls": {
+    "fixture-package-a": "/mock/package-a.png",
+    "fixture-package-b": "/mock/package-b.png"
+  },
+  "audio": [],
+  "published_version": null
+}

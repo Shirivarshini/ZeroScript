@@ -1,0 +1,80 @@
+import { resolve } from 'node:path'
+import { expect, test } from '@playwright/test'
+
+const assets = resolve(process.cwd(), '../fixtures/assets')
+
+test('create a plan, enter medicine manually, upload package, and save review', async ({ page }, testInfo) => {
+  const errors: string[] = []
+  page.on('pageerror', error => errors.push(error.message))
+  page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
+  page.on('requestfailed', request => errors.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText}`))
+  await page.goto('/')
+  await page.getByLabel('Create a plan').fill('DEMO-NEW')
+  await page.getByRole('button', { name: 'Create plan' }).click()
+  await expect(page.getByRole('heading', { name: 'Review overview' })).toBeVisible()
+  await page.getByRole('button', { name: 'Enter manually' }).click()
+  await page.getByLabel('Medicine name').fill('FICTIONAL TEST TABLET')
+  await page.getByLabel('Source wording').fill('One tablet in the morning after food.')
+  await page.getByLabel('Quantity').selectOption('1')
+  await page.getByLabel('Unit').selectOption('tablet')
+  await page.getByLabel('Time').selectOption('morning')
+  await page.getByLabel('Food timing').selectOption('after_food')
+  await page.getByLabel('Reviewed spoken script').fill('Reviewed fictional Tamil script')
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText('Revision 2', { exact: true })).toBeVisible()
+  await page.getByLabel('Package photograph').setInputFiles(resolve(assets, 'package-a.png'))
+  await expect(page.getByRole('img', { name: 'Package for FICTIONAL TEST TABLET' })).toBeVisible()
+  await page.getByRole('checkbox', { name: 'I verified this package matches the medicine' }).check()
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByText('Revision 4', { exact: true })).toBeVisible()
+  await page.screenshot({ path: testInfo.outputPath('manual-review.png'), fullPage: true })
+  expect(errors).toEqual([])
+})
+
+test('uploading a prescription shows source and extracted review fields', async ({ page }, testInfo) => {
+  await page.goto('/')
+  await page.getByLabel('Create a plan').fill('DEMO-UPLOAD')
+  await page.getByRole('button', { name: 'Create plan' }).click()
+  await page.getByLabel('Prescription image').setInputFiles(resolve(assets, 'prescription.png'))
+  await expect(page.getByRole('img', { name: 'Original prescription preview' })).toBeVisible()
+  await page.getByRole('button', { name: 'Upload and extract' }).click()
+  await expect(page.getByRole('heading', { name: 'FICTIONAL MEDICINE A' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'FICTIONAL MEDICINE B' })).toBeVisible()
+  await expect(page.getByText('Revision 3', { exact: true })).toBeVisible()
+  await expect(page.getByLabel('Prescription image')).toHaveValue('')
+  await page.screenshot({ path: testInfo.outputPath('extracted-review.png'), fullPage: true })
+})
+
+test('invalid prescription file is rejected before upload', async ({ page }) => {
+  await page.goto('/')
+  await page.getByLabel('Create a plan').fill('DEMO-BAD-FILE')
+  await page.getByRole('button', { name: 'Create plan' }).click()
+  await page.getByLabel('Prescription image').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') })
+  await page.getByRole('button', { name: 'Upload and extract' }).click()
+  await expect(page.getByRole('alert')).toContainText('Use a JPG or PNG image.')
+  await expect(page.getByText('Revision 1', { exact: true })).toBeVisible()
+})
+
+test('sticky flags require an explicit resolve action', async ({ page }) => {
+  await page.goto('/plans/demo-plan-001')
+  const firstMedicine = page.locator('.edit-med').first()
+  await expect(firstMedicine.locator('.sticky-flag').getByText('identity review required')).toBeVisible()
+  await firstMedicine.getByRole('button', { name: 'Mark resolved' }).first().click()
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(firstMedicine.locator('.sticky-flag').getByText('identity review required')).toHaveCount(0)
+  await expect(firstMedicine.locator('.field-issue').getByText('identity review required')).toBeVisible()
+})
+
+test('stale revision offers reload', async ({ page }) => {
+  await page.goto('/plans/demo-plan-001')
+  await page.getByLabel('Medicine name').first().fill('FICTIONAL EDIT')
+  await page.evaluate(async () => {
+    const { api } = await import('/src/api/client.ts')
+    const current = await api.getPlan('demo-plan-001')
+    await api.savePlan('demo-plan-001', { expected_revision: current.plan.draft_revision, medications: current.plan.medications })
+  })
+  await page.getByRole('button', { name: 'Save review' }).click()
+  await expect(page.getByRole('alert')).toContainText('changed')
+  await page.getByRole('button', { name: 'Reload latest plan' }).click()
+  await expect(page.getByText('Revision 2', { exact: true })).toBeVisible()
+})
