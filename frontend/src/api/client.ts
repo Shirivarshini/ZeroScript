@@ -16,9 +16,9 @@ export class ApiError extends Error {
 function fail(code: string, message: string, status: number, field_ids: string[] = []): never {
   throw new ApiError({ code, message, field_ids, retryable: false }, status)
 }
-async function request<T>(path: string, method = 'GET', body?: object | FormData): Promise<T> {
+async function request<T>(path: string, method = 'GET', body?: object | FormData, timeoutMs = 30_000): Promise<T> {
   const controller = new AbortController()
-  const timer = setTimeout(() => controller.abort(), 30_000)
+  const timer = setTimeout(() => controller.abort(), timeoutMs)
   try {
     const token = (await supabase?.auth.getSession())?.data.session?.access_token
     const headers: Record<string, string> = {}
@@ -33,7 +33,7 @@ async function request<T>(path: string, method = 'GET', body?: object | FormData
     return payload as T
   } catch (cause) {
     if (cause instanceof ApiError) throw cause
-    if (controller.signal.aborted) fail('TIMEOUT', 'Request timed out after 30 seconds', 0)
+    if (controller.signal.aborted) fail('TIMEOUT', `Request timed out after ${Math.round(timeoutMs / 1000)} seconds`, 0)
     fail('NETWORK_ERROR', cause instanceof Error ? cause.message : 'Network request failed', 0)
   } finally { clearTimeout(timer) }
 }
@@ -81,15 +81,15 @@ export const api = {
   },
   getPlan: (id: string): Promise<S['PlanResponse']> => useMock ? Promise.resolve().then(() => copy(record(id))) : request(`/api/plans/${encodeURIComponent(id)}`),
   uploadSource: (id: string, file: File, expected_revision: number): Promise<S['PlanResponse']> => {
-    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/source`, 'POST', form(file, { expected_revision }))
+    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/source`, 'POST', form(file, { expected_revision }), 60_000)
     const data = record(id); revision(data, expected_revision); data.source_url = URL.createObjectURL(file); data.plan.source_file_id = crypto.randomUUID(); data.plan.draft_revision++; data.plan.status = 'draft'; blockers(data); refreshSummary(data); return Promise.resolve(copy(data))
   },
   uploadPackagePhoto: (id: string, file: File, medication_id: string, expected_revision: number): Promise<S['PlanResponse']> => {
-    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/package-photo`, 'POST', form(file, { medication_id, expected_revision }))
+    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/package-photo`, 'POST', form(file, { medication_id, expected_revision }), 60_000)
     const data = record(id); revision(data, expected_revision); const med = data.plan.medications.find(item => item.id === medication_id) || fail('NOT_FOUND', 'Medicine not found', 404); const photoId = crypto.randomUUID(); med.package_photo_id = photoId; med.identity_verified = false; data.package_urls[photoId] = URL.createObjectURL(file); data.plan.draft_revision++; data.plan.status = 'review_required'; blockers(data); refreshSummary(data); return Promise.resolve(copy(data))
   },
   extract: (id: string, body: S['Revision']): Promise<S['PlanResponse']> => {
-    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/extract`, 'POST', body)
+    if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/extract`, 'POST', body, 120_000)
     const data = record(id); revision(data, body.expected_revision); if (!data.plan.source_file_id) fail('INVALID_INPUT', 'Upload a prescription before extraction', 422); data.plan.medications = copy(demo.plan.medications).map(med => ({ ...med, package_photo_id: null, identity_verified: false })); data.package_urls = {}; data.plan.status = 'review_required'; data.plan.draft_revision++; blockers(data); refreshSummary(data); return Promise.resolve(copy(data))
   },
   savePlan: (id: string, body: S['PatchPlan']): Promise<S['PlanResponse']> => {
