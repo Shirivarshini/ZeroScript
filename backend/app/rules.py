@@ -29,6 +29,24 @@ def blocking_issues(plan: PlanDraft) -> list[BlockingIssue]:
     return out
 
 
+def package_question(meds: list[tuple[str, set[str]]]) -> tuple[str, set[str]]:
+    """meds: (medication_id, times). Returns the time asked about and the medicines that are right.
+
+    Prefers a time at which exactly one medicine is taken, so one picture is clearly right.
+    """
+    order = ["morning", "afternoon", "night"]
+    takers = {t: {mid for mid, times in meds if t in times} for t in order}
+    used = [t for t in order if takers[t]]
+    asked = next((t for t in used if len(takers[t]) == 1), used[0])
+    return asked, takers[asked]
+
+
+def outcome(attempt: int, correct: bool) -> str:
+    if correct:
+        return "correct"
+    return "retry" if attempt == 1 else "help"
+
+
 def plan_status(plan: PlanDraft, approved_revision: int | None = None,
                 audio_approved: dict[str, bool] | None = None,
                 published_revision: int | None = None) -> Status:

@@ -5,7 +5,7 @@ See `PRD.md` and `docs/superpowers/`.
 
 **Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, image
 uploads, reading the prescription with Gemini, saving edits, Tamil sentences, approval, audio,
-publishing, the patient view and archiving. Show Me still returns sample data.
+publishing, the patient view, archiving and Show Me. Nothing returns sample data any more.
 
 ## Run the server
 ```powershell
@@ -44,6 +44,11 @@ After the wording is reviewed, `python scripts/make_clips.py` records the seven 
 ## Publishing
 `python scripts/check_publish.py` publishes a plan, opens the patient view, edits the plan and
 archives it. It records one sentence, which uses a little ElevenLabs credit.
+
+## Show Me
+`python scripts/check_showme.py` builds and publishes a plan with two medicines, then runs both
+questions with wrong answers, a retry and a help request. It records two sentences, which uses a
+little ElevenLabs credit.
 
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.

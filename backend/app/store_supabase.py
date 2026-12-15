@@ -5,7 +5,8 @@ from postgrest import APIError
 from supabase import Client
 
 from app.models import PlanDraft
-from app.store import SIGNED_URL_SECONDS, AudioRow, PlanRow, PublishedRow, StaleRevision, new_id
+from app.store import (SIGNED_URL_SECONDS, AudioRow, CheckRow, PlanRow, PublishedRow, StaleRevision,
+                       new_id)
 
 BUCKET = "private"
 
@@ -20,6 +21,10 @@ def _row(data: dict) -> PlanRow:
 
 def _published(data: dict) -> PublishedRow:
     return PublishedRow(**{name: data[name] for name in PublishedRow.__dataclass_fields__})
+
+
+def _check(data: dict) -> CheckRow:
+    return CheckRow(**{name: data[name] for name in CheckRow.__dataclass_fields__})
 
 
 def _audio(data: dict) -> AudioRow:
@@ -205,3 +210,29 @@ class SupabaseStore:
             "archived_at": datetime.now(timezone.utc).isoformat(),
             "updated_at": datetime.now(timezone.utc).isoformat(),
         }).eq("id", plan_id).execute()
+
+    def list_published(self, plan_id):
+        data = self._table("published_versions").select("*").eq("plan_id", plan_id).execute().data
+        return [_published(item) for item in data]
+
+    def create_check(self, plan_id, version_id, questions):
+        data = self._table("check_sessions").insert({
+            "id": new_id(), "plan_id": plan_id, "version_id": version_id, "questions": questions,
+        }).execute().data
+        return _check(data[0])
+
+    def get_check(self, check_id):
+        data = self._table("check_sessions").select("*").eq("id", check_id).limit(1).execute().data
+        return _check(data[0]) if data else None
+
+    def list_checks(self, plan_id):
+        data = self._table("check_sessions").select("*").eq("plan_id", plan_id).order(
+            "started_at").execute().data
+        return [_check(item) for item in data]
+
+    def save_check(self, check_id, attempts, completed_at):
+        # A single patient on one device, so the answers are saved as they were last read.
+        update = {"attempts": attempts}
+        if completed_at:
+            update["completed_at"] = completed_at
+        self._table("check_sessions").update(update).eq("id", check_id).execute()

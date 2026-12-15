@@ -219,3 +219,41 @@ def test_latest_version_and_archive(fake):
     store.archive("p1")
     assert server.requests[1][:2] == ("PATCH", "/rest/v1/plans")
     assert "archived_at" in json.loads(server.requests[1][3])
+
+
+CHECK = {"id": "c1", "plan_id": "p1", "version_id": "v1", "questions": [{"id": "q1"}],
+         "attempts": [], "started_at": "2026-12-15T09:00:00+00:00", "completed_at": None}
+
+
+def test_session_is_created_with_its_questions(fake):
+    server, store = fake
+    server.replies.append([CHECK])
+    check = store.create_check("p1", "v1", [{"id": "q1"}])
+    assert check.questions == [{"id": "q1"}] and check.completed_at is None
+    sent = json.loads(server.requests[0][3])
+    assert server.requests[0][:2] == ("POST", "/rest/v1/check_sessions")
+    assert sent["version_id"] == "v1" and sent["questions"] == [{"id": "q1"}]
+
+
+def test_session_is_read_and_listed_oldest_first(fake):
+    server, store = fake
+    server.replies += [[CHECK], [CHECK], []]
+    assert store.get_check("c1").plan_id == "p1"
+    assert [c.id for c in store.list_checks("p1")] == ["c1"]
+    assert server.requests[1][2]["order"] == ["started_at.asc"]
+    assert store.get_check("nope") is None
+
+
+def test_answers_are_saved_on_the_session(fake):
+    server, store = fake
+    server.replies.append([{**CHECK, "attempts": [{"question_id": "q1"}]}])
+    store.save_check("c1", [{"question_id": "q1"}], "2026-12-15T09:01:00+00:00")
+    sent = json.loads(server.requests[0][3])
+    assert server.requests[0][:2] == ("PATCH", "/rest/v1/check_sessions")
+    assert sent["attempts"] == [{"question_id": "q1"}] and sent["completed_at"].startswith("2026-12-15")
+
+
+def test_all_versions_of_a_plan_are_listed(fake):
+    server, store = fake
+    server.replies.append([VERSION])
+    assert [v.version_number for v in store.list_published("p1")] == [1]

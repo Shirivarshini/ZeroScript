@@ -1,6 +1,7 @@
 """Where plans and private files live. MemoryStore is for tests and local runs."""
 import copy
 import threading
+from datetime import datetime, timezone
 import uuid
 from dataclasses import dataclass, replace
 from typing import Protocol
@@ -46,6 +47,17 @@ class PublishedRow:
     payload: dict
 
 
+@dataclass
+class CheckRow:
+    id: str
+    plan_id: str
+    version_id: str
+    questions: list[dict]      # includes the right answers: never sent to the patient
+    attempts: list[dict]
+    started_at: str
+    completed_at: str | None = None
+
+
 class Store(Protocol):
     def create_plan(self, owner_id: str, reference_code: str) -> PlanRow: ...
     def list_plans(self, owner_id: str) -> list[PlanRow]: ...
@@ -77,6 +89,13 @@ class Store(Protocol):
     def get_published(self, plan_id: str, draft_revision: int) -> PublishedRow | None: ...
     def latest_published(self, plan_id: str) -> PublishedRow | None: ...
     def archive(self, plan_id: str) -> None: ...
+    def list_published(self, plan_id: str) -> list[PublishedRow]: ...
+    def create_check(self, plan_id: str, version_id: str, questions: list[dict]) -> CheckRow: ...
+    def get_check(self, check_id: str) -> CheckRow | None: ...
+    def list_checks(self, plan_id: str) -> list[CheckRow]:
+        """Oldest first."""
+        ...
+    def save_check(self, check_id: str, attempts: list[dict], completed_at: str | None) -> None: ...
 
 
 def new_id() -> str:
@@ -91,6 +110,7 @@ class MemoryStore:
         self.verifications: list[tuple[str, int, str]] = []
         self._audio: dict[str, AudioRow] = {}
         self._published: list[PublishedRow] = []
+        self._checks: dict[str, CheckRow] = {}
 
     def _copy(self, row: PlanRow) -> PlanRow:
         return replace(row, draft=row.draft.model_copy(deep=True))
@@ -205,6 +225,28 @@ class MemoryStore:
 
     def archive(self, plan_id):
         self._plans[plan_id].archived = True
+
+    def list_published(self, plan_id):
+        return [copy.deepcopy(v) for v in self._published if v.plan_id == plan_id]
+
+    def create_check(self, plan_id, version_id, questions):
+        row = CheckRow(new_id(), plan_id, version_id, copy.deepcopy(questions), [],
+                       datetime.now(timezone.utc).isoformat())
+        self._checks[row.id] = row
+        return copy.deepcopy(row)
+
+    def get_check(self, check_id):
+        row = self._checks.get(check_id)
+        return copy.deepcopy(row) if row else None
+
+    def list_checks(self, plan_id):
+        return [copy.deepcopy(c) for c in self._checks.values() if c.plan_id == plan_id]
+
+    def save_check(self, check_id, attempts, completed_at):
+        with self._lock:
+            row = self._checks[check_id]
+            row.attempts = copy.deepcopy(attempts)
+            row.completed_at = row.completed_at or completed_at
 
     # test helpers
     def published_count(self, plan_id: str) -> int:
