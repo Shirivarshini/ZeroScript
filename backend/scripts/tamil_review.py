@@ -7,7 +7,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
-from app.scripts_ta import build_script
+from app.scripts_ta import CLIPS, build_script
 
 MEAL = {"before_food": "before food", "with_food": "with food", "after_food": "after food",
         "unspecified": ""}
@@ -31,6 +31,10 @@ def sheet() -> str:
                     english = " ".join(filter(None, [f"{when}, take {word} {noun}", meal_words]))
                     tamil = build_script(quantity, unit, time, meal)
                     lines.append(f"| {number} | {english}. | {tamil} | |")
+    lines += ["", "## Fixed clips", "",
+              "The first one describes the pictures; check it against what the screen shows.", "",
+              "| Clip | English meaning | Tamil | OK or correction |", "|---|---|---|---|"]
+    lines += [f"| {name} | {english} | {tamil} | |" for name, (english, tamil) in CLIPS.items()]
     return "\n".join(lines) + "\n"
 
 

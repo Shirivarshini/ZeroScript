@@ -149,3 +149,34 @@ def test_approving_an_old_revision_is_stale(fake):
     server.replies += [[{}], []]
     with pytest.raises(StaleRevision):
         store.approve("p1", 1, "u1")
+
+
+AUDIO = {"id": "a1", "plan_id": "p1", "instruction_id": "i1", "draft_revision": 2,
+         "language": "ta", "script_hash": "h", "voice_config": "v/m", "provider": "elevenlabs",
+         "path": "p1/audio/a1.mp3", "status": "generated", "approved_revision": None,
+         "approved_by": None}
+
+
+def test_recording_is_stored_privately_then_listed_in_the_table(fake):
+    server, store = fake
+    server.replies += [{"Key": "k", "Id": "1"}, [AUDIO]]
+    assert store.add_audio("p1", "i1", 2, "ta", "h", "v/m", "elevenlabs", b"mp3").instruction_id == "i1"
+    upload, insert = server.requests
+    assert upload[1].startswith("/storage/v1/object/private/p1/audio/") and upload[1].endswith(".mp3")
+    assert insert[:2] == ("POST", "/rest/v1/audio_assets")
+
+
+def test_recording_made_twice_at_once_keeps_one(fake):
+    server, store = fake
+    server.replies += [{"Key": "k", "Id": "1"}, (409, {"code": "23505", "message": "duplicate",
+                       "details": None, "hint": None}), {"message": "ok"}, [AUDIO]]
+    assert store.add_audio("p1", "i1", 2, "ta", "h", "v/m", "elevenlabs", b"mp3").id == "a1"
+    assert server.requests[2][0] == "DELETE"  # the extra file is removed
+
+
+def test_audio_approval_only_applies_to_the_same_revision(fake):
+    server, store = fake
+    server.replies.append([])
+    with pytest.raises(StaleRevision):
+        store.approve_audio("a1", 1, "u1")
+    assert server.requests[0][2]["draft_revision"] == ["eq.1"]

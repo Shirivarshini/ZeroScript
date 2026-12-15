@@ -29,8 +29,18 @@ def blocking_issues(plan: PlanDraft) -> list[BlockingIssue]:
     return out
 
 
-def plan_status(plan: PlanDraft, approved_revision: int | None = None) -> Status:
-    """Worked out from stored facts, never set by a client. S5 and S6 add the later states."""
+def plan_status(plan: PlanDraft, approved_revision: int | None = None,
+                audio_approved: dict[str, bool] | None = None) -> Status:
+    """Worked out from stored facts, never set by a client. S6 adds "published".
+
+    audio_approved: for each instruction with a current recording, whether it is approved.
+    """
     if approved_revision == plan.draft_revision:
+        wanted = [i.id for med in plan.medications for i in med.instructions]
+        recorded = audio_approved or {}
+        if wanted and all(recorded.get(item) for item in wanted):
+            return "ready_to_publish"
+        if recorded:
+            return "audio_pending"
         return "verified"
     return "review_required" if plan.source_file_id or plan.medications else "draft"

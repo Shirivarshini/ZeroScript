@@ -3,6 +3,7 @@ from fastapi import Depends, File, Form, UploadFile
 from app import models as m
 from app import rules
 from app.access import owned_plan
+from app.audio import current_audio, is_approved, script_hash, to_asset
 from app.auth import require_user
 from app.deps import get_store
 from app.errors import ApiError
@@ -12,19 +13,37 @@ from app.images import read_image
 from app.review import apply_edits
 from app.routes import api_router
 from app.store import PlanRow, StaleRevision, Store
+from app.voice import get_voice
 
 router = api_router()
 OWNED = [Depends(owned_plan)]  # for routes that are still sample data
 
 
+def recordings_and_status(row: PlanRow, store: Store):
+    """The recordings that still match the draft, and the status that follows from them."""
+    current = {}
+    if row.approved_revision == row.draft.draft_revision:
+        current = current_audio(row.draft, store.list_audio(row.id))
+    status = rules.plan_status(row.draft, row.approved_revision,
+                               {key: is_approved(audio) for key, audio in current.items()})
+    return current, status
+
+
 def plan_response(row: PlanRow, store: Store) -> m.PlanResponse:
-    plan = row.draft.model_copy(update={"status": rules.plan_status(row.draft, row.approved_revision)})
+    current, status = recordings_and_status(row, store)
+    plan = row.draft.model_copy(update={"status": status})
     photo_ids = [med.package_photo_id for med in plan.medications if med.package_photo_id]
     urls = {asset_id: store.signed_url(asset_id) for asset_id in photo_ids}
     return m.PlanResponse(
         plan=plan, blocking_issues=rules.blocking_issues(plan),
         source_url=store.signed_url(plan.source_file_id) if plan.source_file_id else None,
-        package_urls={asset_id: url for asset_id, url in urls.items() if url})
+        package_urls={asset_id: url for asset_id, url in urls.items() if url},
+        audio=[to_asset(audio, store) for audio in current.values()])
+
+
+def require_approved_plan(row: PlanRow) -> None:
+    if row.approved_revision != row.draft.draft_revision:
+        raise ApiError(422, "REVIEW_REQUIRED", "Approve the plan before recording.")
 
 
 def require_revision(row: PlanRow, expected_revision: int) -> None:
@@ -45,16 +64,10 @@ def save_with_image(row: PlanRow, store: Store, expected_revision: int, file: Up
         raise
 
 
-def audio_asset(status: str) -> m.AudioAsset:
-    return m.AudioAsset(id="demo-audio-a", instruction_id="demo-instruction-a", draft_revision=1,
-                        script_hash="demo-hash", provider="elevenlabs", status=status,
-                        url="/mock/audio-a.mp3")
-
-
 @router.get("/plans", response_model=list[m.PlanSummary], operation_id="list_plans")
 def list_plans(user_id: str = Depends(require_user), store: Store = Depends(get_store)):
     return [m.PlanSummary(id=r.id, reference_code=r.draft.reference_code,
-                          status=rules.plan_status(r.draft, r.approved_revision), draft_revision=r.draft.draft_revision)
+                          status=recordings_and_status(r, store)[1], draft_revision=r.draft.draft_revision)
             for r in store.list_plans(user_id)]
 
 
@@ -136,14 +149,42 @@ def verify_plan(data: m.Revision, row: PlanRow = Depends(owned_plan),
     return plan_response(store.approve(row.id, data.expected_revision, user_id), store)
 
 
-@router.post("/plans/{plan_id}/audio", response_model=m.AudioAsset, operation_id="generate_audio", dependencies=OWNED)
-def generate_audio(plan_id: str, data: m.AudioRequest):
-    return audio_asset("generated")
+@router.post("/plans/{plan_id}/audio", response_model=m.AudioAsset, operation_id="generate_audio")
+def generate_audio(data: m.AudioRequest, row: PlanRow = Depends(owned_plan),
+                   store: Store = Depends(get_store), voice=Depends(get_voice)):
+    require_revision(row, data.expected_revision)
+    require_approved_plan(row)
+    instruction = next((i for med in row.draft.medications for i in med.instructions
+                        if i.id == data.instruction_id), None)
+    if instruction is None:
+        raise ApiError(404, "NOT_FOUND", "Instruction not found.", field_ids=["instruction_id"])
+    digest = script_hash(instruction.spoken_script, row.draft.language, voice.config)
+
+    audio = store.find_audio(row.id, instruction.id, digest)
+    if audio is None:
+        speech = voice.synthesize(instruction.spoken_script)
+        latest = store.get_plan(row.id)
+        # Keep the paid recording even if the plan moved on; it is reused if the words return.
+        audio = store.add_audio(row.id, instruction.id, data.expected_revision, row.draft.language,
+                                digest, voice.config, voice.provider, speech)
+        require_revision(latest, data.expected_revision)
+    elif audio.draft_revision != data.expected_revision:
+        audio = store.reuse_audio(audio.id, data.expected_revision)
+    return to_asset(audio, store)
 
 
 @router.post("/audio/{audio_id}/approve", response_model=m.AudioAsset, operation_id="approve_audio")
-def approve_audio(audio_id: str, data: m.Revision):
-    return audio_asset("approved")
+def approve_audio(audio_id: str, data: m.Revision, user_id: str = Depends(require_user),
+                  store: Store = Depends(get_store)):
+    audio = store.get_audio(audio_id)
+    if audio is None:
+        raise ApiError(404, "NOT_FOUND", "Recording not found.")
+    row = owned_plan(audio.plan_id, user_id, store)
+    require_revision(row, data.expected_revision)
+    require_approved_plan(row)
+    if audio.instruction_id not in current_audio(row.draft, [audio]):
+        raise StaleRevision()  # the recording is for an older version of the plan
+    return to_asset(store.approve_audio(audio_id, data.expected_revision, user_id), store)
 
 
 @router.post("/plans/{plan_id}/publish", response_model=m.Published, operation_id="publish", dependencies=OWNED)

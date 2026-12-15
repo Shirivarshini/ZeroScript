@@ -29,8 +29,8 @@ ROUTES = [
     # No photo or confirmed identity yet, so approval is refused.
     ("POST", "/api/plans/demo-plan-001/verify", {"json": {"expected_revision": 5}}, 422),
     ("POST", "/api/plans/demo-plan-001/audio",
-     {"json": {"expected_revision": 1, "instruction_id": "demo-instruction-a"}}, 200),
-    ("POST", "/api/audio/demo-audio-a/approve", {"json": {"expected_revision": 1}}, 200),
+     {"json": {"expected_revision": 5, "instruction_id": "demo-instruction-a"}}, 422),
+    ("POST", "/api/audio/demo-audio-a/approve", {"json": {"expected_revision": 5}}, 404),
     ("POST", "/api/plans/demo-plan-001/publish", {"json": {"expected_revision": 1}}, 200),
     ("GET", "/api/plans/demo-plan-001/patient", {}, 200),
     ("POST", "/api/plans/demo-plan-001/checks", {}, 201),

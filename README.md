@@ -4,8 +4,8 @@ Turns a reviewed prescription into a picture and voice medication plan. All data
 See `PRD.md` and `docs/superpowers/`.
 
 **Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, image
-uploads, reading the prescription with Gemini, saving edits, Tamil sentences and approval. Audio,
-publishing, the patient view and Show Me still return sample data.
+uploads, reading the prescription with Gemini, saving edits, Tamil sentences, approval and audio.
+Publishing, the patient view and Show Me still return sample data.
 
 ## Run the server
 ```powershell
@@ -35,10 +35,17 @@ Check saving and approval with `python scripts/check_review.py`. The Tamil sente
 `backend/app/scripts_ta.py` are **not yet reviewed**: run `python scripts/tamil_review.py` and give
 `tamil-review.md` to a Tamil speaker before any audio is approved.
 
+## Audio
+`scripts/run_server.py` asks for an ElevenLabs key and lists the Tamil-capable models and your
+voices. `python scripts/check_audio.py` records, approves and saves samples to `audio-samples/`.
+After the wording is reviewed, `python scripts/make_clips.py` records the seven fixed clips into
+`frontend/public/clips/`. Both use ElevenLabs credit.
+
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.
 
 - Build: `pip install -r backend/requirements.txt`
 - Start: `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`
 - Environment: `PYTHON_VERSION=3.13.7`, `ALLOWED_ORIGINS=<website address>,http://localhost:5173`, `SUPABASE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`. Do not set `APP_MODE`.
+  `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`,
+  `ELEVENLABS_API_KEY`, `ELEVENLABS_VOICE_ID`, `ELEVENLABS_MODEL_ID`. Do not set `APP_MODE`.

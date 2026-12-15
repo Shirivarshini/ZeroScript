@@ -1,4 +1,4 @@
-"""Starts the server against Supabase and Gemini, asking for the settings it lacks.
+"""Starts the server against Supabase, Gemini and ElevenLabs, asking for the settings it lacks.
 
     python scripts/run_server.py
 
@@ -11,9 +11,12 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import httpx
 import uvicorn
 from google import genai
 from supabase import create_client
+
+from app.voice import API_URL as ELEVENLABS
 
 
 def stop(message: str) -> None:
@@ -60,6 +63,44 @@ def set_up_gemini() -> None:
     os.environ.update(GEMINI_API_KEY=key, GEMINI_MODEL=model)
 
 
+def pick(title: str, rows: list[tuple[str, str]]) -> str:
+    """Shows id and name pairs and returns the id that was typed."""
+    print(title)
+    for value, name in rows:
+        print(f"  {value}   {name}")
+    chosen = input("Copy one id from the left: ").strip()
+    if chosen not in [value for value, _ in rows]:
+        stop("that id is not in the list.")
+    return chosen
+
+
+def elevenlabs_get(key: str, path: str):
+    try:
+        response = httpx.get(ELEVENLABS + path, headers={"xi-api-key": key}, timeout=30)
+        response.raise_for_status()
+    except httpx.HTTPError as error:
+        stop(f"ElevenLabs did not accept the key or could not be reached ({error}).")
+    return response.json()
+
+
+def set_up_voice() -> None:
+    key = os.getenv("ELEVENLABS_API_KEY", "")
+    if len(key) < 20 or " " in key:
+        key = getpass.getpass("ElevenLabs API key (Enter to skip; nothing will show): ").strip()
+    if not key:
+        print("No ElevenLabs key: audio cannot be recorded.")
+        return
+    model = os.getenv("ELEVENLABS_MODEL_ID") or pick("Models that speak Tamil:", [
+        (m["model_id"], m.get("name", "")) for m in elevenlabs_get(key, "/v1/models")
+        if m.get("can_do_text_to_speech")
+        and any(lang.get("language_id") == "ta" for lang in m.get("languages") or [])])
+    voice = os.getenv("ELEVENLABS_VOICE_ID") or pick("Voices for this account:", [
+        (v["voice_id"], v.get("name", ""))
+        for v in elevenlabs_get(key, "/v2/voices?page_size=100")["voices"]])
+    os.environ.update(ELEVENLABS_API_KEY=key, ELEVENLABS_MODEL_ID=model, ELEVENLABS_VOICE_ID=voice)
+    print(f"To skip these questions next time, note: model {model}, voice {voice}")
+
+
 def main() -> None:
     url = os.getenv("SUPABASE_URL", "")
     if not looks_like_url(url):
@@ -89,6 +130,7 @@ def main() -> None:
     os.environ.pop("APP_MODE", None)
     print("Database and private bucket found.")
     set_up_gemini()
+    set_up_voice()
     uvicorn.run("app.main:app", host="127.0.0.1", port=int(os.getenv("PORT", "8000")))
 
 

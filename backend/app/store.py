@@ -22,6 +22,20 @@ class PlanRow:
     archived: bool = False
 
 
+@dataclass
+class AudioRow:
+    id: str
+    plan_id: str
+    instruction_id: str
+    draft_revision: int
+    language: str
+    script_hash: str
+    voice_config: str
+    provider: str
+    path: str
+    approved_revision: int | None = None
+
+
 class Store(Protocol):
     def create_plan(self, owner_id: str, reference_code: str) -> PlanRow: ...
     def list_plans(self, owner_id: str) -> list[PlanRow]: ...
@@ -37,6 +51,16 @@ class Store(Protocol):
     def approve(self, plan_id: str, expected_revision: int, reviewer_id: str) -> PlanRow:
         """Record the reviewer's approval of exactly this revision."""
         ...
+    def find_audio(self, plan_id: str, instruction_id: str, script_hash: str) -> AudioRow | None: ...
+    def get_audio(self, audio_id: str) -> AudioRow | None: ...
+    def list_audio(self, plan_id: str) -> list[AudioRow]: ...
+    def add_audio(self, plan_id: str, instruction_id: str, draft_revision: int, language: str,
+                  script_hash: str, voice_config: str, provider: str, data: bytes) -> AudioRow: ...
+    def reuse_audio(self, audio_id: str, draft_revision: int) -> AudioRow:
+        """Move a recording to a newer revision. It must be listened to and approved again."""
+        ...
+    def approve_audio(self, audio_id: str, draft_revision: int, reviewer_id: str) -> AudioRow: ...
+    def audio_url(self, path: str) -> str: ...
 
 
 def new_id() -> str:
@@ -49,6 +73,7 @@ class MemoryStore:
         self._assets: dict[str, tuple[str, bytes, str]] = {}
         self._lock = threading.Lock()
         self.verifications: list[tuple[str, int, str]] = []
+        self._audio: dict[str, AudioRow] = {}
 
     def _copy(self, row: PlanRow) -> PlanRow:
         return replace(row, draft=row.draft.model_copy(deep=True))
@@ -101,6 +126,46 @@ class MemoryStore:
             row.approved_revision = expected_revision
             self.verifications.append((plan_id, expected_revision, reviewer_id))
             return self._copy(row)
+
+    def find_audio(self, plan_id, instruction_id, script_hash):
+        key = (plan_id, instruction_id, script_hash)
+        return next((replace(r) for r in self._audio.values()
+                     if (r.plan_id, r.instruction_id, r.script_hash) == key), None)
+
+    def get_audio(self, audio_id):
+        row = self._audio.get(audio_id)
+        return replace(row) if row else None
+
+    def list_audio(self, plan_id):
+        return [replace(r) for r in self._audio.values() if r.plan_id == plan_id]
+
+    def add_audio(self, plan_id, instruction_id, draft_revision, language, script_hash,
+                  voice_config, provider, data):
+        with self._lock:
+            existing = self.find_audio(plan_id, instruction_id, script_hash)
+            if existing:
+                return existing
+            audio_id = new_id()
+            row = AudioRow(audio_id, plan_id, instruction_id, draft_revision, language,
+                           script_hash, voice_config, provider, f"{plan_id}/audio/{audio_id}.mp3")
+            self._audio[audio_id] = row
+            return replace(row)
+
+    def reuse_audio(self, audio_id, draft_revision):
+        row = self._audio[audio_id]
+        row.draft_revision, row.approved_revision = draft_revision, None
+        return replace(row)
+
+    def approve_audio(self, audio_id, draft_revision, reviewer_id):
+        with self._lock:
+            row = self._audio.get(audio_id)
+            if row is None or row.draft_revision != draft_revision:
+                raise StaleRevision()
+            row.approved_revision = draft_revision
+            return replace(row)
+
+    def audio_url(self, path):
+        return f"memory://{path}"
 
     # test helpers
     def asset_count(self) -> int:

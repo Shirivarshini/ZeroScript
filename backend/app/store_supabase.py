@@ -1,10 +1,11 @@
 """Store backed by Supabase Postgres and a private Storage bucket (service-role key)."""
 from datetime import datetime, timezone
 
+from postgrest import APIError
 from supabase import Client
 
 from app.models import PlanDraft
-from app.store import SIGNED_URL_SECONDS, PlanRow, StaleRevision, new_id
+from app.store import SIGNED_URL_SECONDS, AudioRow, PlanRow, StaleRevision, new_id
 
 BUCKET = "private"
 
@@ -15,6 +16,10 @@ def _row(data: dict) -> PlanRow:
     return PlanRow(id=data["id"], owner_id=data["owner_id"], draft=draft,
                    approved_revision=data["approved_revision"],
                    archived=data["archived_at"] is not None)
+
+
+def _audio(data: dict) -> AudioRow:
+    return AudioRow(**{name: data[name] for name in AudioRow.__dataclass_fields__})
 
 
 class SupabaseStore:
@@ -104,3 +109,60 @@ class SupabaseStore:
         if not data:
             raise StaleRevision()
         return _row(data[0])
+
+    def _audio_rows(self, **filters) -> list[AudioRow]:
+        query = self._table("audio_assets").select("*")
+        for column, value in filters.items():
+            query = query.eq(column, value)
+        return [_audio(item) for item in query.execute().data]
+
+    def find_audio(self, plan_id, instruction_id, script_hash):
+        found = self._audio_rows(plan_id=plan_id, instruction_id=instruction_id,
+                                 script_hash=script_hash)
+        return found[0] if found else None
+
+    def get_audio(self, audio_id):
+        found = self._audio_rows(id=audio_id)
+        return found[0] if found else None
+
+    def list_audio(self, plan_id):
+        return self._audio_rows(plan_id=plan_id)
+
+    def add_audio(self, plan_id, instruction_id, draft_revision, language, script_hash,
+                  voice_config, provider, data):
+        audio_id = new_id()
+        path = f"{plan_id}/audio/{audio_id}.mp3"
+        bucket = self.client.storage.from_(BUCKET)
+        bucket.upload(path, data, {"content-type": "audio/mpeg"})
+        try:
+            saved = self._table("audio_assets").insert({
+                "id": audio_id, "plan_id": plan_id, "instruction_id": instruction_id,
+                "draft_revision": draft_revision, "language": language,
+                "script_hash": script_hash, "voice_config": voice_config,
+                "provider": provider, "path": path, "status": "generated",
+            }).execute().data
+        except APIError as error:
+            bucket.remove([path])
+            if error.code == "23505":  # the same recording was saved a moment ago
+                return self.find_audio(plan_id, instruction_id, script_hash)
+            raise
+        return _audio(saved[0])
+
+    def reuse_audio(self, audio_id, draft_revision):
+        data = self._table("audio_assets").update({
+            "draft_revision": draft_revision, "status": "generated",
+            "approved_revision": None, "approved_by": None,
+        }).eq("id", audio_id).execute().data
+        return _audio(data[0])
+
+    def approve_audio(self, audio_id, draft_revision, reviewer_id):
+        data = self._table("audio_assets").update({
+            "status": "approved", "approved_revision": draft_revision, "approved_by": reviewer_id,
+        }).eq("id", audio_id).eq("draft_revision", draft_revision).execute().data
+        if not data:
+            raise StaleRevision()
+        return _audio(data[0])
+
+    def audio_url(self, path):
+        return self.client.storage.from_(BUCKET).create_signed_url(
+            path, SIGNED_URL_SECONDS)["signedURL"]
