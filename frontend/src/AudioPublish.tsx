@@ -2,6 +2,7 @@ import { useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { AlertCircle, ArrowRight, Check, Headphones, LoaderCircle, Play, RefreshCw, ShieldCheck, Volume2 } from 'lucide-react'
 import { api, ApiError, useMock } from './api/client'
+import { canSpeakTamil, cancelSpeech, speakTamil } from './speech'
 import type { components } from './types/api'
 
 type S = components['schemas']
@@ -43,8 +44,14 @@ export default function AudioPublish({ data, reviewDirty, part = 'all', onData, 
     finally { setBusy('') }
   }
   async function play(asset: AudioAsset) {
+    const script = useMock ? instructions.find(({ inst }) => inst.id === asset.instruction_id)?.inst.spoken_script : null
+    if (script && canSpeakTamil()) {
+      audioRef.current?.pause(); setPlaybackError(''); setPlayingId(asset.id)
+      speakTamil(script, () => { setHeard(previous => new Set(previous).add(asset.id)); setPlayingId(null) }, () => { setPlayingId(null); setPlaybackError('The browser voice failed. Try again.') })
+      return
+    }
     if (!asset.url || !audioRef.current) { setPlaybackError('This recording has no playable file. Generate it again.'); return }
-    setPlaybackError(''); setPlayingId(asset.id)
+    cancelSpeech(); setPlaybackError(''); setPlayingId(asset.id)
     audioRef.current.src = asset.url
     try { await audioRef.current.play() } catch { setPlayingId(null); setPlaybackError('Playback failed. Check the recording or generate it again.') }
   }
@@ -71,7 +78,7 @@ export default function AudioPublish({ data, reviewDirty, part = 'all', onData, 
     </section>}
 
     {part !== 'approve' && <section className="content-card audio-card" aria-labelledby="audio-title"><div className="f4-heading"><span className="f4-icon"><Headphones size={22}/></span><div><span className="eyebrow">Step 4 · recording review</span><h2 id="audio-title">Instruction audio</h2></div></div><p>Generate each recording, play it through, then approve it for this revision. Edit a script in the review section above before generating.</p>
-      {useMock && <p className="fixture-warning"><AlertCircle size={17}/> Fixture recordings are preview tones, not spoken Tamil instructions. Mock publication only simulates the workflow and is not for patient use.</p>}
+      {useMock && <p className="fixture-warning"><AlertCircle size={17}/> Preview mode has no voice service. If your browser has a Tamil voice, Play preview reads the script with it as a stand-in; otherwise it plays a short test tone. Neither is the ElevenLabs recording. Mock publication only simulates the workflow and is not for patient use.</p>}
       {playbackError && <p role="alert" className="error-box">{playbackError}</p>}
       <audio ref={audioRef} preload="none" onEnded={() => { if (playingId) setHeard(previous => new Set(previous).add(playingId)); setPlayingId(null) }} onError={() => { if (playingId) { setPlaybackError('Playback failed. Check the recording or generate it again.'); setPlayingId(null) } }} aria-label="Instruction audio preview"/>
       {instructions.length === 0 && <p className="empty-inline">Add and save a medicine instruction before generating audio.</p>}

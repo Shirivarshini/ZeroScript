@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, AudioLines, CircleAlert, ClipboardCheck, Headphones, LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
-import { api, useMock } from './api/client'
+import { api, mockSpokenScript, useMock } from './api/client'
+import { cancelSpeech, canSpeakTamil, speakTamil } from './speech'
 import type { components } from './types/api'
 import { PatientNav } from './PatientNav'
 import { DoseSymbol, MealSymbol, TimeSymbol } from './PatientSymbols'
@@ -9,7 +10,8 @@ import './patient.css'
 
 type View = components['schemas']['PatientView']
 type Instruction = components['schemas']['PatientInstruction']
-type Track = { id: string; url: string }
+type Track = { id: string; url: string; text?: string }
+const trackOf = (inst: Instruction): Track => ({ id: inst.id, url: inst.audio_url, text: useMock ? mockSpokenScript(inst.id) ?? undefined : undefined })
 const timeOrder = { morning: 0, afternoon: 1, night: 2 }
 
 function instructionLabel(instruction: Instruction) {
@@ -38,12 +40,12 @@ export default function PatientPlan() {
       if (!instructions.length || result.medications.some(med => !med.package_photo_url || !med.instructions.length) || instructions.some(inst => !inst.audio_url || ![1, 2].includes(inst.quantity) || inst.meal_relation === 'needs_review')) throw new Error('Incomplete published plan')
       if (active) { setView(result); setLoadState('ready') }
     }).catch(() => { if (active) setLoadState('error') })
-    return () => { active = false; playbackCounter.current++; tracks.current = []; player?.pause() }
+    return () => { active = false; playbackCounter.current++; tracks.current = []; player?.pause(); cancelSpeech() }
   }, [id, retry])
 
   const cards = view ? view.medications.flatMap(med => med.instructions.map(inst => ({ med, inst }))).sort((a, b) => timeOrder[a.inst.time_period] - timeOrder[b.inst.time_period]) : []
   function stop() {
-    playback.current++; queue.current = []; audio.current?.pause(); setPlaying(null); setAudioState('idle')
+    playback.current++; queue.current = []; audio.current?.pause(); cancelSpeech(); setPlaying(null); setAudioState('idle')
   }
   async function next() {
     const track = queue.current.shift()
@@ -51,6 +53,7 @@ export default function PatientPlan() {
     if (!track || !player) { setPlaying(null); setAudioState('idle'); return }
     const attempt = ++playback.current
     setPlaying(track.id); setAudioState('loading')
+    if (track.text && canSpeakTamil()) { setAudioState('playing'); speakTamil(track.text, () => { if (attempt === playback.current) void next() }, () => { if (attempt === playback.current) { queue.current = []; setAudioState('error') } }); return }
     player.src = track.url
     try { await player.play(); if (attempt === playback.current) setAudioState('playing') }
     catch { if (attempt === playback.current) { queue.current = []; setPlaying(track.id); setAudioState('error') } }
@@ -60,7 +63,7 @@ export default function PatientPlan() {
   }
   function playAll() {
     if (audioState === 'playing' || audioState === 'loading') { stop(); return }
-    start([{ id: 'intro', url: useMock ? '/mock/audio-a.mp3' : '/clips/intro.mp3' }, ...cards.map(({ inst }) => ({ id: inst.id, url: inst.audio_url }))])
+    start([{ id: 'intro', url: useMock ? '/mock/audio-a.mp3' : '/clips/intro.mp3' }, ...cards.map(({ inst }) => trackOf(inst))])
   }
   const active = audioState === 'playing' || audioState === 'loading'
   return <main className="patient-page">
@@ -75,7 +78,7 @@ export default function PatientPlan() {
       <div className="patient-cards">{cards.map(({ med, inst }, index) => <article className={`patient-card ${playing === inst.id && active ? 'patient-card-playing' : ''}`} key={inst.id} aria-label={`Instruction ${index + 1}`}>
         <div className="patient-package"><img src={med.package_photo_url} alt={`Verified medicine package ${index + 1}`}/></div>
         <div className="patient-cues" role="img" aria-label={instructionLabel(inst)}><DoseSymbol quantity={inst.quantity} unit={inst.unit}/><TimeSymbol time={inst.time_period}/><MealSymbol relation={inst.meal_relation}/></div>
-        <button className="patient-control patient-replay" aria-label={`Play instruction ${index + 1}`} aria-pressed={playing === inst.id && active} onClick={() => playing === inst.id && active ? stop() : start([{ id: inst.id, url: inst.audio_url }])}>{playing === inst.id && audioState === 'loading' ? <LoaderCircle className="spin" size={23}/> : playing === inst.id && active ? <AudioLines size={25}/> : <Volume2 size={25}/>}</button>
+        <button className="patient-control patient-replay" aria-label={`Play instruction ${index + 1}`} aria-pressed={playing === inst.id && active} onClick={() => playing === inst.id && active ? stop() : start([trackOf(inst)])}>{playing === inst.id && audioState === 'loading' ? <LoaderCircle className="spin" size={23}/> : playing === inst.id && active ? <AudioLines size={25}/> : <Volume2 size={25}/>}</button>
       </article>)}</div>
     </div>}
     <PatientNav id={id} current="plan"/>

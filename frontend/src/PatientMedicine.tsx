@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, ChevronLeft, ChevronRight, CircleAlert, LoaderCircle, Pause, Play, RotateCcw } from 'lucide-react'
-import { api } from './api/client'
+import { api, mockSpokenScript, useMock } from './api/client'
+import { cancelSpeech, canSpeakTamil, speakTamil } from './speech'
 import { DoseSymbol, MealSymbol, TimeSymbol } from './PatientSymbols'
 import { PatientNav } from './PatientNav'
 import type { components } from './types/api'
@@ -23,7 +24,7 @@ export default function PatientMedicine() {
     let active = true
     const player = audio.current
     void Promise.resolve().then(() => api.patientView(id)).then(result => { if (active) { setView(result); setState('ready') } }).catch(() => { if (active) setState('error') })
-    return () => { active = false; player?.pause() }
+    return () => { active = false; player?.pause(); cancelSpeech() }
   }, [id, retry])
   const medicines = view?.medications ?? []
   const medicine = medicines[Math.min(index, Math.max(medicines.length - 1, 0))]
@@ -31,7 +32,9 @@ export default function PatientMedicine() {
   async function toggle(instructionId: string, url: string) {
     const player = audio.current
     if (!player) return
-    if (playing === instructionId) { player.pause(); setPlaying(null); return }
+    if (playing === instructionId) { player.pause(); cancelSpeech(); setPlaying(null); return }
+    const text = useMock ? mockSpokenScript(instructionId) : null
+    if (text && canSpeakTamil()) { player.pause(); setAudioError(false); setPlaying(instructionId); speakTamil(text, () => setPlaying(null), () => { setPlaying(null); setAudioError(true) }); return }
     setAudioError(false); player.src = url; setPlaying(instructionId)
     try { await player.play() } catch { setPlaying(null); setAudioError(true) }
   }
@@ -42,9 +45,9 @@ export default function PatientMedicine() {
     {state === 'error' && <div className="patient-center" role="alert" aria-label="Medicine instructions unavailable"><CircleAlert size={42}/><button className="patient-control" aria-label="Retry loading medicine instructions" onClick={() => { setState('loading'); setRetry(value => value + 1) }}><RotateCcw size={28}/></button></div>}
     {medicine && <div className="patient-content">
       <div className="patient-medicine-switch">
-        <button className="patient-control" aria-label="Previous medicine" disabled={index === 0} onClick={() => { setPlaying(null); audio.current?.pause(); setIndex(index - 1) }}><ChevronLeft size={30}/></button>
+        <button className="patient-control" aria-label="Previous medicine" disabled={index === 0} onClick={() => { setPlaying(null); audio.current?.pause(); cancelSpeech(); setIndex(index - 1) }}><ChevronLeft size={30}/></button>
         <span className="patient-dots" aria-label={`Medicine ${index + 1} of ${medicines.length}`}>{medicines.map((_, at) => <i key={at} className={at === index ? 'on' : ''}/>)}</span>
-        <button className="patient-control" aria-label="Next medicine" disabled={index >= medicines.length - 1} onClick={() => { setPlaying(null); audio.current?.pause(); setIndex(index + 1) }}><ChevronRight size={30}/></button>
+        <button className="patient-control" aria-label="Next medicine" disabled={index >= medicines.length - 1} onClick={() => { setPlaying(null); audio.current?.pause(); cancelSpeech(); setIndex(index + 1) }}><ChevronRight size={30}/></button>
       </div>
       <div className="patient-package patient-package-large"><img src={medicine.package_photo_url} alt={`Verified medicine package ${index + 1}`}/></div>
       {audioError && <div className="patient-audio-error" role="alert" aria-label="Audio unavailable"><CircleAlert size={24}/></div>}

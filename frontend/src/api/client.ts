@@ -42,6 +42,8 @@ const demo = { archived: false, ...(planFixture as object) } as S['PlanResponse'
 const mockPlans: S['PlanSummary'][] = copy((plansFixture as object[]).map(item => ({ archived: false, ...item })) as S['PlanSummary'][])
 const mockRecords = new Map<string, S['PlanResponse']>([[demo.plan.id, copy(demo)]])
 const mockPublished = new Map<string, S['PatientView']>()
+/** Preview mode only: the reviewed script for an instruction, used by the browser-voice stand-in. */
+export function mockSpokenScript(instructionId: string): string | null { for (const data of mockRecords.values()) for (const med of data.plan.medications) for (const item of med.instructions) if (item.id === instructionId) return item.spoken_script; return null }
 function record(id: string): S['PlanResponse'] { return mockRecords.get(id) || fail('NOT_FOUND', 'Plan not found', 404) }
 function revision(data: S['PlanResponse'], expected: number) { if (data.plan.draft_revision !== expected) fail('STALE_REVISION', 'This plan changed. Reload it and try again.', 409) }
 function refreshSummary(data: S['PlanResponse']) { const index = mockPlans.findIndex(item => item.id === data.plan.id); const item: S['PlanSummary'] = { id: data.plan.id, reference_code: data.plan.reference_code, status: data.plan.status, draft_revision: data.plan.draft_revision, published_version: data.published_version, archived: false }; if (index >= 0) mockPlans[index] = item; else mockPlans.push(item) }
