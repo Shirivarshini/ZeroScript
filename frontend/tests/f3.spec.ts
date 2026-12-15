@@ -11,7 +11,8 @@ test('create a plan, enter medicine manually, upload package, and save review', 
   await page.goto('/plans/new')
   await page.getByLabel('Reference code').fill('DEMO-NEW')
   await page.getByRole('button', { name: 'Create plan' }).click()
-  await expect(page.getByRole('heading', { name: 'Review overview' })).toBeVisible()
+  await expect(page).toHaveURL(/\/upload$/)
+  await page.getByRole('link', { name: 'Skip upload and enter the medicines manually' }).click()
   await page.getByRole('button', { name: 'Enter manually' }).click()
   await page.getByLabel('Medicine name').fill('FICTIONAL TEST TABLET')
   await page.getByLabel('Source wording').fill('One tablet in the morning after food.')
@@ -41,7 +42,9 @@ test('uploading a prescription shows source and extracted review fields', async 
   await expect(page.getByRole('heading', { name: 'FICTIONAL MEDICINE A' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'FICTIONAL MEDICINE B' })).toBeVisible()
   await expect(page.getByText('Revision 3', { exact: true })).toBeVisible()
-  await expect(page.getByLabel('Prescription image')).toHaveValue('')
+  await expect(page).toHaveURL(/\/verify$/)
+  await expect(page.getByLabel('Prescription image')).toHaveCount(0)
+  await expect(page.getByRole('img', { name: 'Original prescription preview' })).toBeVisible()
   await page.screenshot({ path: testInfo.outputPath('extracted-review.png'), fullPage: true })
 })
 
@@ -52,7 +55,7 @@ test('invalid prescription file is rejected before upload', async ({ page }) => 
   await page.getByLabel('Prescription image').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') })
   await page.getByRole('button', { name: 'Upload and extract' }).click()
   await expect(page.getByRole('alert')).toContainText('Use a JPG or PNG image.')
-  await expect(page.getByText('Revision 1', { exact: true })).toBeVisible()
+  await expect(page).toHaveURL(/\/upload$/)
 })
 
 test('sticky flags require an explicit resolve action', async ({ page }) => {

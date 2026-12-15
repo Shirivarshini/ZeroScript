@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link, NavLink, useNavigate, useParams } from 'react-router-dom'
-import { ArrowLeft, Archive, AudioLines, BarChart3, ClipboardCheck, Eye, FileImage, LoaderCircle, ShieldCheck } from 'lucide-react'
+import { ArrowLeft, Archive, AudioLines, BarChart3, ClipboardCheck, Eye, FileImage, LoaderCircle, ShieldCheck, Upload } from 'lucide-react'
 import { api } from './api/client'
 import PlanEditor from './PlanEditor'
 import AudioPublish from './AudioPublish'
@@ -39,7 +39,7 @@ function PlanFrame({ children }: { children: (ctx: { data: PlanResponse; setData
     {!data && !error && <div className="loading"><LoaderCircle size={24} className="spin"/> Loading plan</div>}
     {data && <>
       <div className="plan-heading"><div><span className="eyebrow">Medicine plan / {data.plan.reference_code}</span><h1 className="page-title">{data.archived ? 'Archived plan' : published ? 'Published plan' : 'Review overview'}</h1><p className="lead">{data.archived ? 'This plan is archived. Patients can no longer open it.' : published ? `Version ${data.published_version} is available for patient view.` : 'Check every field and package before approval.'}</p></div><span className={`status status-${data.archived ? 'archived' : data.plan.status}`}>{statusLabel(data.archived ? 'archived' : data.plan.status)}</span></div>
-      <nav className="plan-tabs" aria-label="Plan sections"><NavLink to={`/plans/${id}`} end>Overview</NavLink><NavLink to={`/plans/${id}/verify`}>Verification</NavLink><NavLink to={`/plans/${id}/voice`}>Voice instructions</NavLink>{published && !data.archived && <NavLink to={`/plans/${id}/results`}>Results</NavLink>}</nav>
+      <nav className="plan-tabs" aria-label="Plan sections"><NavLink to={`/plans/${id}`} end>Overview</NavLink><NavLink to={`/plans/${id}/upload`}>Upload</NavLink><NavLink to={`/plans/${id}/verify`}>Verification</NavLink><NavLink to={`/plans/${id}/voice`}>Voice instructions</NavLink>{published && !data.archived && <NavLink to={`/plans/${id}/results`}>Results</NavLink>}</nav>
       <nav className="stage-track" aria-label="Plan stages"><span><FileImage size={18}/> Upload</span><span className={stage === 'review' ? 'active' : ''}><ClipboardCheck size={18}/> Review</span><span className={stage === 'audio' ? 'active' : ''}><AudioLines size={18}/> Audio</span><span className={stage === 'publish' ? 'active' : ''}><ShieldCheck size={18}/> Publish</span></nav>
       {children({ data, setData, reload, resetKey })}
     </>}
@@ -60,6 +60,7 @@ export function PlanOverview() {
       </section>
       <VersionHistory id={id} published={data.published_version}/>
       <div className="next-grid">
+        <section className="content-card next-card"><Upload size={22}/><h3>Upload</h3><p>Upload the prescription image and let Gemini read it.</p><Link className="button button-outline" to={`/plans/${id}/upload`}>Open upload</Link></section>
         <section className="content-card next-card"><ShieldCheck size={22}/><h3>Verification</h3><p>Prescription, extracted fields, package photos and identity checks.</p><Link className="button button-outline" to={`/plans/${id}/verify`}>Open verification</Link></section>
         <section className="content-card next-card"><AudioLines size={22}/><h3>Voice instructions</h3><p>Generate, listen to and approve each Tamil recording, then publish.</p><Link className="button button-outline" to={`/plans/${id}/voice`}>Open voice instructions</Link></section>
         {published && <section className="content-card next-card"><Eye size={22}/><h3>Patient view</h3><p>Show the plan to the patient, then run Show Me.</p><Link className="button" to={`/patient/${id}`}>Open patient view</Link></section>}
@@ -68,6 +69,15 @@ export function PlanOverview() {
       {!data.archived && <section className="danger-zone"><h3 style={{ margin: '0 0 6px' }}>Archive this plan</h3><p style={{ margin: '0 0 12px' }}>Archiving removes it from the patient view. It cannot be undone. Results are kept.</p>{archiveError && <ErrorBox message={archiveError}/>}<button type="button" className="button button-danger" onClick={() => { if (!window.confirm('Archive this plan? Patients will no longer be able to open it, and this cannot be undone.')) return; setArchiveError(''); api.archive(id).then(() => navigate('/plans')).catch((cause: unknown) => setArchiveError(cause instanceof Error ? cause.message : 'Could not archive plan')) }}><Archive size={16}/> Archive plan</button></section>}
     </>
   }}</PlanFrame>
+}
+
+export function PlanUpload() {
+  const navigate = useNavigate()
+  const [dirty, setDirty] = useState(false)
+  return <PlanFrame>{({ data, setData, reload, resetKey }) => data.archived ? <p className="lead">Archived plans cannot be changed.</p> : <>
+    <PlanEditor key={`${data.plan.id}:${resetKey}`} mode="upload" data={data} onData={setData} onReload={reload} onDirtyChange={setDirty} onUploaded={() => navigate(`/plans/${data.plan.id}/verify`)}/>
+    {!dirty && <p className="field-help" style={{ marginTop: 16 }}>{data.plan.source_file_id ? 'A prescription is already uploaded. ' : 'No image? '}<Link to={`/plans/${data.plan.id}/verify`}>{data.plan.source_file_id ? 'Go to verification' : 'Skip upload and enter the medicines manually'}</Link>.</p>}
+  </>}</PlanFrame>
 }
 
 export function PlanVerify() {

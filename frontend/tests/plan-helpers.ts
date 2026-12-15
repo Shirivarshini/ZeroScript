@@ -5,6 +5,7 @@ export async function reviewedPlan(page: Page) {
   await page.goto('/plans/new')
   await page.getByLabel('Reference code').fill('DEMO-F4')
   await page.getByRole('button', { name: 'Create plan' }).click()
+  await page.getByRole('link', { name: 'Skip upload and enter the medicines manually' }).click()
   await page.getByRole('button', { name: 'Enter manually' }).click()
   await page.getByLabel('Medicine name').fill('FICTIONAL TEST TABLET')
   await page.getByLabel('Duration (professional only)').fill('7 days')

@@ -6,7 +6,7 @@ import { signIn, signOut, supabase } from './api/auth'
 import { Shell } from './Shell'
 import { CreatePlanPage, Dashboard, PatientsPage, PlansPage, PublishedPage, VerificationPage, VoicePage } from './Pages'
 import ResultsOverview from './ResultsOverview'
-import { PlanOverview, PlanVerify, PlanVoice } from './PlanPages'
+import { PlanOverview, PlanUpload, PlanVerify, PlanVoice } from './PlanPages'
 import PatientPlan from './PatientPlan'
 import ShowMe from './ShowMe'
 import PatientMedicine from './PatientMedicine'
@@ -57,6 +57,7 @@ function App() { return <BrowserRouter><Routes>
   <Route path="/plans" element={<RequireAuth><PlansPage/></RequireAuth>}/>
   <Route path="/plans/new" element={<RequireAuth><CreatePlanPage/></RequireAuth>}/>
   <Route path="/plans/:id" element={<RequireAuth><PlanOverview/></RequireAuth>}/>
+  <Route path="/plans/:id/upload" element={<RequireAuth><PlanUpload/></RequireAuth>}/>
   <Route path="/plans/:id/verify" element={<RequireAuth><PlanVerify/></RequireAuth>}/>
   <Route path="/plans/:id/voice" element={<RequireAuth><PlanVoice/></RequireAuth>}/>
   <Route path="/plans/:id/results" element={<RequireAuth><Shell><CheckResults/></Shell></RequireAuth>}/>

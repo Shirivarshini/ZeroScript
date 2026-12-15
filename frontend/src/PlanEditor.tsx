@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { Link } from 'react-router-dom'
 import { AlertCircle, Check, FileImage, LoaderCircle, Plus, RefreshCw, Upload } from 'lucide-react'
 import { api, ApiError } from './api/client'
 import type { components } from './types/api'
@@ -13,7 +14,7 @@ function emptyMedication(): Medication { return { id: crypto.randomUUID(), sourc
 function validateImage(file: File): string | null { if (!['image/jpeg', 'image/png'].includes(file.type)) return 'Use a JPG or PNG image.'; if (file.size > 5 * 1024 * 1024) return 'The image must be under 5 MB.'; return null }
 function label(code: string) { return code.replaceAll('_', ' ').toLowerCase() }
 
-export default function PlanEditor({ data, onData, onReload, onDirtyChange }: { data: PlanResponse; onData: (value: PlanResponse) => void; onReload: () => Promise<void>; onDirtyChange: (dirty: boolean) => void }) {
+export default function PlanEditor({ data, mode = 'review', onUploaded, onData, onReload, onDirtyChange }: { data: PlanResponse; mode?: 'upload' | 'review'; onUploaded?: () => void; onData: (value: PlanResponse) => void; onReload: () => Promise<void>; onDirtyChange: (dirty: boolean) => void }) {
   const [medications, setMedications] = useState<Medication[]>(() => structuredClone(data.plan.medications))
   const [dirty, setDirty] = useState(false)
   const [selected, setSelected] = useState<File | null>(null)
@@ -47,7 +48,7 @@ export default function PlanEditor({ data, onData, onReload, onDirtyChange }: { 
       sourceSaved = true
       onData(uploaded); chooseSource(null); setBusy('Extracting instructions…')
       const extracted = await api.extract(data.plan.id, { expected_revision: uploaded.plan.draft_revision })
-      setMedications(structuredClone(extracted.plan.medications)); setDirty(false); onDirtyChange(false); onData(extracted); setNotice('Prescription uploaded and extracted. Review every field below.')
+      setMedications(structuredClone(extracted.plan.medications)); setDirty(false); onDirtyChange(false); onData(extracted); setNotice('Prescription uploaded and extracted. Review every field in Verification.'); onUploaded?.()
     } catch (cause) { handleError(cause); onDirtyChange(sourceSaved ? false : dirty || !!selected) } finally { setBusy('') }
   }
   async function uploadPackage(medicationId: string, file: File) { const invalid = validateImage(file); if (invalid) { setError(invalid); return }; await run('Uploading package photo…', () => api.uploadPackagePhoto(data.plan.id, file, medicationId, data.plan.draft_revision)) }
@@ -56,17 +57,18 @@ export default function PlanEditor({ data, onData, onReload, onDirtyChange }: { 
     {error && <div role="alert" className="error-box">{error}{stale && <button type="button" className="inline-action" onClick={() => { setError(''); setStale(false); void onReload() }}><RefreshCw size={15}/> Reload latest plan</button>}</div>}
     {notice && <p role="status" className="success-box"><Check size={17}/>{notice}</p>}
     {busy && <p role="status" className="processing"><LoaderCircle className="spin" size={18}/>{busy}</p>}
-    <div className="editor-grid">
-      <aside className="content-card source-card"><span className="eyebrow">Step 1 · source</span><h2>Prescription</h2><p>Upload a JPG or PNG under 5 MB. Check the original while editing extracted instructions.</p>
+    <div className="editor-grid" style={mode === 'upload' ? { gridTemplateColumns: 'minmax(0, 560px)' } : undefined}>
+      <aside className="content-card source-card"><span className="eyebrow">{mode === 'upload' ? 'Upload' : 'Original prescription'}</span><h2>Prescription</h2><p>{mode === 'upload' ? 'Upload a JPG or PNG under 5 MB, then click Upload and extract. Gemini reads it, and a pharmacist verifies the result in the next step.' : 'Check this original while editing the extracted fields.'}</p>
         <div className="source-preview">{(preview || data.source_url) ? <img src={preview || data.source_url || ''} alt="Original prescription preview"/> : <div className="source-empty"><FileImage size={36}/><span>No prescription image yet</span></div>}</div>
         {(preview || data.source_url) && <a className="source-full" href={preview || data.source_url || ''} target="_blank" rel="noopener noreferrer">Open full-size prescription</a>}
+        {mode === 'upload' ? <>
         <label className="field-label" htmlFor="source-file">Prescription image</label><input ref={sourceInputRef} id="source-file" type="file" accept="image/png,image/jpeg" disabled={!!busy || dirty} onChange={event => chooseSource(event.target.files?.[0] || null)}/>
         <button type="button" className="button source-button" disabled={!selected || !!busy || dirty} onClick={() => void uploadSource()}><Upload size={17}/> Upload and extract</button>
         {dirty && <p className="field-help">Save your field edits before uploading a new file.</p>}
-        {!data.plan.source_file_id && <p className="field-help">Extraction requires a source image. You can enter instructions manually below.</p>}
+        </> : !data.plan.source_file_id && <p className="field-help">No prescription uploaded. <Link to={`/plans/${data.plan.id}/upload`}>Upload one</Link>, or enter the medicines manually here.</p>}
         {fieldIssues('source_file_id')}
       </aside>
-      <section className="review-editor" aria-labelledby="review-title"><div className="editor-heading"><div><span className="eyebrow">Step 2 · pharmacist review</span><h2 id="review-title">Review instructions</h2><p>Correct every field, confirm each package, then save the revision.</p></div><span className="revision-chip">Revision {data.plan.draft_revision}</span></div>
+      {mode === 'review' && <section className="review-editor" aria-labelledby="review-title"><div className="editor-heading"><div><span className="eyebrow">Step 2 · pharmacist review</span><h2 id="review-title">Review instructions</h2><p>Correct every field, confirm each package, then save the revision.</p></div><span className="revision-chip">Revision {data.plan.draft_revision}</span></div>
         {data.plan.review_issues.length > 0 && <div className="review-banner"><AlertCircle size={18}/><span>Plan flags: {data.plan.review_issues.map(label).join(', ')}. Complete professional approval below after resolving the fields.</span></div>}
         {medications.map((med, medIndex) => <article className="content-card edit-med" key={med.id}><div className="edit-med-head"><div><span className="eyebrow">Medicine {medIndex + 1}</span><h3>{med.medicine_name || 'New medicine'}</h3></div><span className={med.identity_verified ? 'identity verified' : 'identity'}>{med.identity_verified ? 'Identity confirmed' : 'Identity unconfirmed'}</span></div>
           <div className="form-grid"><label className="field"><span>Medicine name</span><input value={med.medicine_name || ''} onChange={event => editMedication(medIndex, { medicine_name: event.target.value || null })}/>{fieldIssues(`${med.id}.medicine_name`)}</label><label className="field"><span>Duration (professional only)</span><input value={med.duration_text || ''} onChange={event => editMedication(medIndex, { duration_text: event.target.value || null })} placeholder="Optional"/></label></div>
@@ -82,7 +84,7 @@ export default function PlanEditor({ data, onData, onReload, onDirtyChange }: { 
         </article>)}
         <div className="editor-actions"><button type="button" className="button button-outline" disabled={medications.length >= 3 || !!busy} onClick={() => { setMedications(current => [...current, emptyMedication()]); setDirty(true); onDirtyChange(true) }}><Plus size={17}/> Enter manually</button><button type="button" className="button" disabled={!dirty || !!busy} onClick={() => void run('Saving review…', () => api.savePlan(data.plan.id, { expected_revision: data.plan.draft_revision, medications }))}>Save review</button></div>
         {dirty && <p className="unsaved-note">Unsaved changes · revision {data.plan.draft_revision} will be sent with the save.</p>}
-      </section>
+      </section>}
     </div>
   </div>
 }

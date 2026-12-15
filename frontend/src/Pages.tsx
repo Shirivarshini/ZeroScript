@@ -107,8 +107,8 @@ export function CreatePlanPage() {
   const [reference, setReference] = useState('')
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState('')
-  return <PageFrame eyebrow="Pharmacist workspace" title="Create Plan" intro="Start with a reference code. Then upload the prescription on the next screen.">
-    <form className="content-card create-plan" style={{ maxWidth: 640 }} onSubmit={async event => { event.preventDefault(); if (!reference.trim()) return; setBusy(true); setError(''); try { const created = await api.createPlan({ reference_code: reference.trim() }); navigate(`/plans/${created.plan.id}/verify`) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create plan') } finally { setBusy(false) } }}>
+  return <PageFrame eyebrow="Pharmacist workspace" title="Create Plan" intro="Start with a reference code. The next screen is the prescription upload.">
+    <form className="content-card create-plan" style={{ maxWidth: 640 }} onSubmit={async event => { event.preventDefault(); if (!reference.trim()) return; setBusy(true); setError(''); try { const created = await api.createPlan({ reference_code: reference.trim() }); navigate(`/plans/${created.plan.id}/upload`) } catch (cause) { setError(cause instanceof Error ? cause.message : 'Could not create plan') } finally { setBusy(false) } }}>
       <div><label htmlFor="reference-code">Reference code</label><p>Use a code without patient names or other identifying details.</p></div>
       <input id="reference-code" value={reference} maxLength={64} required placeholder="e.g. DEMO-002" onChange={event => setReference(event.target.value)}/>
       <button className="button" type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create plan'} <FilePlus2 size={17}/></button>
