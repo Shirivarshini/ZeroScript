@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CircleAlert, Headphones, LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
+import { ArrowLeft, CircleAlert, ClipboardCheck, Headphones, LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
 import { api, useMock } from './api/client'
 import type { components } from './types/api'
 import { DoseSymbol, MealSymbol, TimeSymbol } from './PatientSymbols'
@@ -64,6 +64,7 @@ export default function PatientPlan() {
   const active = audioState === 'playing' || audioState === 'loading'
   return <main className="patient-page">
     <Link to={`/plans/${id}`} className="patient-return" aria-label="Return to pharmacist plan"><ArrowLeft size={25}/></Link>
+    {view && <Link to={`/patient/${id}/check`} className="patient-control patient-check-link" aria-label="Open Show Me"><ClipboardCheck size={25}/></Link>}
     <audio ref={audio} preload="none" aria-label="Patient instruction audio" onEnded={() => void next()} onError={() => { if (playing) { queue.current = []; setAudioState('error') } }}/>
     {loadState === 'loading' && <div className="patient-center" role="status" aria-label="Loading patient plan"><LoaderCircle size={42} className="spin"/></div>}
     {loadState === 'error' && <div className="patient-center" role="alert" aria-label="Patient plan unavailable"><CircleAlert size={42}/><button className="patient-control" aria-label="Retry loading patient plan" onClick={() => { setLoadState('loading'); setView(null); setRetry(value => value + 1) }}><RotateCcw size={25}/></button></div>}

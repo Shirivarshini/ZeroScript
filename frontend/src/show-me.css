@@ -1,0 +1,14 @@
+.show-me-content{width:min(100%,920px);margin:0 auto;padding:30px 0}
+.show-me-center{min-height:55vh;display:flex;align-items:center;justify-content:center;gap:20px}
+.show-me-prompt{display:flex;justify-content:center;margin-bottom:28px}
+.show-me-shown{width:min(100%,280px);margin:0 auto 28px;background:#fff;border:2px solid #c9dccb;border-radius:24px;overflow:hidden}
+.show-me-shown img,.show-me-choice img{display:block;width:100%;height:100%;object-fit:contain}
+.show-me-shown img{aspect-ratio:1.55}
+.show-me-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:20px}
+.show-me-choice{display:grid;place-items:center;min-height:150px;aspect-ratio:1.35;padding:10px;background:#fff;color:#195b4b;border:2px solid #b6cebc;border-radius:24px;box-shadow:0 5px 0 #c9dbcb;cursor:pointer;overflow:hidden}
+.show-me-choice:hover{border-color:#277358;background:#f6fff7}
+.show-me-choice:disabled{opacity:.65;cursor:wait}
+.show-me-choice .patient-symbol{max-width:180px;width:100%;flex:none}
+.show-me-result{display:grid;place-items:center;width:100px;height:100px;border-radius:50%;background:#d8eadb;border:2px solid #84ad8e;color:#226b50}
+.patient-check-link{position:fixed;right:20px;top:20px;z-index:2;box-shadow:0 4px 14px #244a3612}
+@media(max-width:700px){.show-me-content{padding:55px 0 20px}.show-me-choices{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}.show-me-choice{min-height:100px;border-radius:17px;padding:6px}.patient-check-link{right:12px;top:12px}}

@@ -6,6 +6,8 @@ import { signIn, signOut, supabase } from './api/auth'
 import PlanEditor from './PlanEditor'
 import AudioPublish from './AudioPublish'
 import PatientPlan from './PatientPlan'
+import ShowMe from './ShowMe'
+import CheckResults from './CheckResults'
 import './f3.css'
 import './f4.css'
 import type { components } from './types/api'
@@ -92,6 +94,5 @@ function Plan() {
     {data.plan.status === 'published' && <div className="actions"><Link className="button button-outline" to={`/plans/${id}/results`}>Check results</Link></div>}
   </>}</main></Layout>
 }
-function Placeholder({ kind }: { kind: 'check' | 'results' }) { const { id = '' } = useParams(); const name = { check: 'Show Me', results: 'Check results' }[kind]; return <Layout><main className="page narrow"><Link className="back" to={`/plans/${id}`}><ArrowLeft size={18}/> Back to plan</Link><div className="feature-icon"><Sparkles size={28}/></div><span className="eyebrow">Next stage</span><h1 className="page-title">{name}</h1><p className="lead">This route is ready. The full interface is scheduled for F6.</p></main></Layout> }
-function App() { return <BrowserRouter><Routes><Route path="/" element={<RequireAuth><Dashboard/></RequireAuth>}/><Route path="/login" element={<Login/>}/><Route path="/plans/:id" element={<RequireAuth><Plan/></RequireAuth>}/><Route path="/plans/:id/results" element={<RequireAuth><Placeholder kind="results"/></RequireAuth>}/><Route path="/patient/:id" element={<RequireAuth><PatientPlan/></RequireAuth>}/><Route path="/patient/:id/check" element={<RequireAuth><Placeholder kind="check"/></RequireAuth>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></BrowserRouter> }
+function App() { return <BrowserRouter><Routes><Route path="/" element={<RequireAuth><Dashboard/></RequireAuth>}/><Route path="/login" element={<Login/>}/><Route path="/plans/:id" element={<RequireAuth><Plan/></RequireAuth>}/><Route path="/plans/:id/results" element={<RequireAuth><Layout><CheckResults/></Layout></RequireAuth>}/><Route path="/patient/:id" element={<RequireAuth><PatientPlan/></RequireAuth>}/><Route path="/patient/:id/check" element={<RequireAuth><ShowMe/></RequireAuth>}/><Route path="*" element={<Navigate to="/" replace/>}/></Routes></BrowserRouter> }
 export default App

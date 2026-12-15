@@ -2,8 +2,7 @@ import { supabase } from './auth'
 import type { components } from '../types/api'
 import plansFixture from '../../../fixtures/plans.json'
 import planFixture from '../../../fixtures/plan_response.json'
-import checkFixture from '../../../fixtures/check.json'
-import resultsFixture from '../../../fixtures/results.json'
+import { answerMockCheck, mockResults, removeMockChecks, startMockCheck } from './mockChecks'
 
 type S = components['schemas']
 export const useMock = import.meta.env.VITE_USE_MOCK === 'true' || !import.meta.env.VITE_API_BASE_URL
@@ -43,7 +42,6 @@ const demo = planFixture as S['PlanResponse']
 const mockPlans: S['PlanSummary'][] = copy(plansFixture as S['PlanSummary'][])
 const mockRecords = new Map<string, S['PlanResponse']>([[demo.plan.id, copy(demo)]])
 const mockPublished = new Map<string, S['PatientView']>()
-const mockChecks = new Map<string, number>()
 function record(id: string): S['PlanResponse'] { return mockRecords.get(id) || fail('NOT_FOUND', 'Plan not found', 404) }
 function revision(data: S['PlanResponse'], expected: number) { if (data.plan.draft_revision !== expected) fail('STALE_REVISION', 'This plan changed. Reload it and try again.', 409) }
 function refreshSummary(data: S['PlanResponse']) { const index = mockPlans.findIndex(item => item.id === data.plan.id); const item: S['PlanSummary'] = { id: data.plan.id, reference_code: data.plan.reference_code, status: data.plan.status, draft_revision: data.plan.draft_revision, published_version: data.published_version }; if (index >= 0) mockPlans[index] = item; else mockPlans.push(item) }
@@ -139,15 +137,17 @@ export const api = {
     if (!snapshot) fail('REVIEW_REQUIRED', 'This plan has not been published', 422)
     return Promise.resolve(copy(snapshot))
   },
-  listResults: (id: string): Promise<S['SessionResult'][]> => useMock ? Promise.resolve(copy(record(id) && resultsFixture as S['SessionResult'][])) : request(`/api/plans/${encodeURIComponent(id)}/checks`),
+  listResults: (id: string): Promise<S['SessionResult'][]> => { if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/checks`); record(id); return Promise.resolve(mockResults(id)) },
   startCheck: (id: string): Promise<S['CheckSession']> => {
     if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/checks`, 'POST')
-    if (record(id).plan.status !== 'published') fail('REVIEW_REQUIRED', 'This plan has not been published', 422)
-    return Promise.resolve(copy(checkFixture.session as S['CheckSession']))
+    record(id)
+    const snapshot = mockPublished.get(id)
+    if (!snapshot) fail('REVIEW_REQUIRED', 'This plan has not been published', 422)
+    return Promise.resolve(startMockCheck(id, snapshot))
   },
   answer: (sessionId: string, body: S['Answer']): Promise<S['AnswerResult']> => {
     if (!useMock) return request(`/api/checks/${encodeURIComponent(sessionId)}/answers`, 'POST', body)
-    const key = `${sessionId}:${body.question_id}`; const attempt = (mockChecks.get(key) || 0) + 1; mockChecks.set(key, attempt); const right = body.question_id === 'q1' ? 'demo-med-a' : 'morning'; const result = body.choice_id === right ? checkFixture.answers.correct : attempt === 1 ? checkFixture.answers.retry : checkFixture.answers.help; return Promise.resolve(copy({ ...result, attempt } as S['AnswerResult']))
+    return Promise.resolve(answerMockCheck(sessionId, body))
   },
-  archive: (id: string): Promise<S['Archived']> => { if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/archive`, 'POST'); record(id); mockRecords.delete(id); mockPublished.delete(id); const index = mockPlans.findIndex(item => item.id === id); if (index >= 0) mockPlans.splice(index, 1); return Promise.resolve({ archived: true }) },
+  archive: (id: string): Promise<S['Archived']> => { if (!useMock) return request(`/api/plans/${encodeURIComponent(id)}/archive`, 'POST'); record(id); mockRecords.delete(id); mockPublished.delete(id); removeMockChecks(id); const index = mockPlans.findIndex(item => item.id === id); if (index >= 0) mockPlans.splice(index, 1); return Promise.resolve({ archived: true }) },
 }
