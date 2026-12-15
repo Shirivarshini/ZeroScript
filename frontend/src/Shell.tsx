@@ -25,10 +25,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {items.map(({ to, label, icon: Icon, end }) => <NavLink key={to} to={to} end={end} className={({ isActive }) => `side-link${isActive ? ' active' : ''}`}><Icon size={18} aria-hidden="true"/><span>{label}</span></NavLink>)}
       </nav>
       <div className="side-foot">
-        {useMock && <span className="side-mode">Preview mode · fictional data</span>}
         <button type="button" className="side-link side-signout" onClick={() => { void signOut().finally(() => navigate('/login')) }}><LogOut size={18} aria-hidden="true"/><span>Sign out</span></button>
       </div>
     </aside>
-    <div className="shell-main">{children}</div>
+    <div className="shell-main">{useMock && <div className="mode-note shell-mode"><span className="mode-light"/><strong>Preview mode</strong><span>Fictional sample data. No real server is connected.</span></div>}{children}</div>
   </div>
 }

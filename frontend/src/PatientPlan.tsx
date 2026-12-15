@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom'
 import { ArrowLeft, AudioLines, CircleAlert, ClipboardCheck, Headphones, LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
 import { api, useMock } from './api/client'
 import type { components } from './types/api'
+import { PatientNav } from './PatientNav'
 import { DoseSymbol, MealSymbol, TimeSymbol } from './PatientSymbols'
 import './patient.css'
 
@@ -77,5 +78,6 @@ export default function PatientPlan() {
         <button className="patient-control patient-replay" aria-label={`Play instruction ${index + 1}`} aria-pressed={playing === inst.id && active} onClick={() => playing === inst.id && active ? stop() : start([{ id: inst.id, url: inst.audio_url }])}>{playing === inst.id && audioState === 'loading' ? <LoaderCircle className="spin" size={23}/> : playing === inst.id && active ? <AudioLines size={25}/> : <Volume2 size={25}/>}</button>
       </article>)}</div>
     </div>}
+    <PatientNav id={id} current="plan"/>
   </main>
 }

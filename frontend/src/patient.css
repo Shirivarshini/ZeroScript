@@ -21,3 +21,11 @@
 @media(max-width:700px){.patient-page{padding:22px 15px 48px}.patient-return{left:12px;top:12px;width:48px;height:48px;border-radius:15px}.patient-start{padding:8px 0 30px}.patient-start-button{width:72px;height:72px}.patient-card{grid-template-columns:minmax(0,1fr) 48px;gap:14px;padding:15px;border-radius:22px}.patient-package{grid-column:1 / -1;aspect-ratio:2.1;max-height:205px;border-radius:15px}.patient-cues{gap:7px}.patient-control{width:48px;height:48px;border-radius:15px}.patient-cards{gap:16px}}
 @media(prefers-contrast:more){.patient-card,.patient-control,.patient-return{border:2px solid #315943}.patient-card-playing{outline:3px solid #18483e}}
 @media(forced-colors:active){.patient-control,.patient-return,.patient-start-button,.patient-card{border:2px solid ButtonText}.patient-card-playing{outline:3px solid Highlight}.patient-symbol{forced-color-adjust:none}.patient-page button:focus-visible,.patient-page a:focus-visible,.patient-page [data-step-focus]:focus-visible{outline-color:Highlight}}
+.patient-nav{position:sticky;bottom:0;display:flex;justify-content:center;gap:18px;padding:12px;background:#fff;border-top:2px solid #cfdcd3;margin-top:24px}
+.patient-nav-link{display:grid;place-items:center;width:72px;height:64px;border-radius:18px;border:3px solid #9bb8a8;color:#175c50;background:#fff}
+.patient-nav-link.current{background:#175c50;color:#fff;border-color:#0f3f36;box-shadow:inset 0 -5px 0 #f0b970}
+.patient-medicine-switch{display:flex;align-items:center;justify-content:center;gap:22px;margin-bottom:14px}
+.patient-dots{display:flex;gap:10px}
+.patient-dots i{width:16px;height:16px;border-radius:50%;border:3px solid #175c50;background:#fff}
+.patient-dots i.on{background:#175c50}
+.patient-package-large img{max-height:300px}

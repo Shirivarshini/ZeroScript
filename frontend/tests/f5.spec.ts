@@ -5,7 +5,7 @@ async function openPublishedPatient(page: Page) {
   await reviewedPlan(page)
   await page.evaluate(async () => {
     const { api } = await import('/src/api/client.ts')
-    const id = location.pathname.split('/').pop()!
+    const id = location.pathname.split('/')[2]
     let data = await api.getPlan(id)
     const med = data.plan.medications[0]
     const original = med.instructions[0]

@@ -2,8 +2,8 @@ import { resolve } from 'node:path'
 import { expect, type Page } from '@playwright/test'
 
 export async function reviewedPlan(page: Page) {
-  await page.goto('/')
-  await page.getByLabel('Create a plan').fill('DEMO-F4')
+  await page.goto('/plans/new')
+  await page.getByLabel('Reference code').fill('DEMO-F4')
   await page.getByRole('button', { name: 'Create plan' }).click()
   await page.getByRole('button', { name: 'Enter manually' }).click()
   await page.getByLabel('Medicine name').fill('FICTIONAL TEST TABLET')
@@ -24,6 +24,7 @@ export async function reviewedPlan(page: Page) {
 export async function openPublishedPatient(page: Page) {
   await reviewedPlan(page)
   await page.getByRole('button', { name: 'Approve plan' }).click()
+  await page.getByRole('link', { name: 'Continue to voice instructions' }).click()
   await page.getByRole('button', { name: 'Generate' }).click()
   await page.getByRole('button', { name: 'Play preview' }).click()
   await page.getByRole('button', { name: 'Approve audio' }).click()

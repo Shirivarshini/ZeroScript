@@ -8,8 +8,8 @@ test('create a plan, enter medicine manually, upload package, and save review', 
   page.on('pageerror', error => errors.push(error.message))
   page.on('console', message => { if (message.type() === 'error') errors.push(message.text()) })
   page.on('requestfailed', request => errors.push(`${request.method()} ${request.url()}: ${request.failure()?.errorText}`))
-  await page.goto('/')
-  await page.getByLabel('Create a plan').fill('DEMO-NEW')
+  await page.goto('/plans/new')
+  await page.getByLabel('Reference code').fill('DEMO-NEW')
   await page.getByRole('button', { name: 'Create plan' }).click()
   await expect(page.getByRole('heading', { name: 'Review overview' })).toBeVisible()
   await page.getByRole('button', { name: 'Enter manually' }).click()
@@ -32,8 +32,8 @@ test('create a plan, enter medicine manually, upload package, and save review', 
 })
 
 test('uploading a prescription shows source and extracted review fields', async ({ page }, testInfo) => {
-  await page.goto('/')
-  await page.getByLabel('Create a plan').fill('DEMO-UPLOAD')
+  await page.goto('/plans/new')
+  await page.getByLabel('Reference code').fill('DEMO-UPLOAD')
   await page.getByRole('button', { name: 'Create plan' }).click()
   await page.getByLabel('Prescription image').setInputFiles(resolve(assets, 'prescription.png'))
   await expect(page.getByRole('img', { name: 'Original prescription preview' })).toBeVisible()
@@ -46,8 +46,8 @@ test('uploading a prescription shows source and extracted review fields', async 
 })
 
 test('invalid prescription file is rejected before upload', async ({ page }) => {
-  await page.goto('/')
-  await page.getByLabel('Create a plan').fill('DEMO-BAD-FILE')
+  await page.goto('/plans/new')
+  await page.getByLabel('Reference code').fill('DEMO-BAD-FILE')
   await page.getByRole('button', { name: 'Create plan' }).click()
   await page.getByLabel('Prescription image').setInputFiles({ name: 'notes.txt', mimeType: 'text/plain', buffer: Buffer.from('not an image') })
   await page.getByRole('button', { name: 'Upload and extract' }).click()
@@ -56,7 +56,7 @@ test('invalid prescription file is rejected before upload', async ({ page }) => 
 })
 
 test('sticky flags require an explicit resolve action', async ({ page }) => {
-  await page.goto('/plans/demo-plan-001')
+  await page.goto('/plans/demo-plan-001/verify')
   const firstMedicine = page.locator('.edit-med').first()
   await expect(firstMedicine.locator('.sticky-flag').getByText('identity review required')).toBeVisible()
   await firstMedicine.getByRole('button', { name: 'Mark resolved' }).first().click()
@@ -66,7 +66,7 @@ test('sticky flags require an explicit resolve action', async ({ page }) => {
 })
 
 test('stale revision offers reload', async ({ page }) => {
-  await page.goto('/plans/demo-plan-001')
+  await page.goto('/plans/demo-plan-001/verify')
   await page.getByLabel('Medicine name').first().fill('FICTIONAL EDIT')
   await page.evaluate(async () => {
     const { api } = await import('/src/api/client.ts')
