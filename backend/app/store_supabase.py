@@ -85,3 +85,8 @@ class SupabaseStore:
             return None
         return self.client.storage.from_(BUCKET).create_signed_url(
             path, SIGNED_URL_SECONDS)["signedURL"]
+
+    def read_asset(self, asset_id):
+        found = self._table("assets").select("path,content_type").eq("id", asset_id).limit(1).execute().data
+        data = self.client.storage.from_(BUCKET).download(found[0]["path"])
+        return data, found[0]["content_type"]

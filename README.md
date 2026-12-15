@@ -3,9 +3,9 @@
 Turns a reviewed prescription into a picture and voice medication plan. All data is fictional.
 See `PRD.md` and `docs/superpowers/`.
 
-**Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, and image
-uploads. Extraction, saving edits, approval, audio, publishing, the patient view and Show Me still
-return sample data.
+**Status:** real so far: sign-in check, plan ownership, creating, listing and opening plans, image
+uploads and reading the prescription with Gemini. Saving edits, approval, audio, publishing, the
+patient view and Show Me still return sample data.
 
 ## Run the server
 ```powershell
@@ -25,10 +25,15 @@ Tests: `python -m pytest`. After changing the data format: `python -m app.export
 4. From `backend/`, start the server with `python scripts/run_server.py` (it asks for the settings),
    then in a second terminal run `python scripts/check_supabase.py`.
 
+## Set up Gemini
+Create an API key in Google AI Studio. `scripts/run_server.py` asks for it and lists the models it
+can use. Check with a fictional prescription: `python scripts/check_gemini.py`. Extraction can take
+up to about 90 seconds, so the website must wait at least that long for this one request.
+
 ## Deploy the server (Render, web service)
 Leave the root directory empty, so the server can read `fixtures/`.
 
 - Build: `pip install -r backend/requirements.txt`
 - Start: `uvicorn app.main:app --app-dir backend --host 0.0.0.0 --port $PORT`
 - Environment: `PYTHON_VERSION=3.13.7`, `ALLOWED_ORIGINS=<website address>,http://localhost:5173`, `SUPABASE_URL`,
-  `SUPABASE_SERVICE_ROLE_KEY`. Do not set `APP_MODE`.
+  `SUPABASE_SERVICE_ROLE_KEY`, `GEMINI_API_KEY`, `GEMINI_MODEL`. Do not set `APP_MODE`.

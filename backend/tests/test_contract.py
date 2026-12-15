@@ -24,7 +24,7 @@ ROUTES = [
      {"files": {"file": PNG}, "data": {"expected_revision": "1"}}, 200),
     ("POST", "/api/plans/demo-plan-001/package-photo",
      {"files": {"file": PNG}, "data": {"expected_revision": "2", "medication_id": "demo-med-a"}}, 200),
-    ("POST", "/api/plans/demo-plan-001/extract", {"json": {"expected_revision": 1}}, 200),
+    ("POST", "/api/plans/demo-plan-001/extract", {"json": {"expected_revision": 3}}, 200),
     ("PATCH", "/api/plans/demo-plan-001", {"json": {"expected_revision": 1, "medications": MEDS}}, 200),
     ("POST", "/api/plans/demo-plan-001/verify", {"json": {"expected_revision": 1}}, 200),
     ("POST", "/api/plans/demo-plan-001/audio",

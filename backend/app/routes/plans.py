@@ -6,6 +6,7 @@ from app.access import owned_plan
 from app.auth import require_user
 from app.deps import get_store
 from app.errors import ApiError
+from app.extraction import get_extractor, to_medications
 from app.fixture_data import load
 from app.images import read_image
 from app.routes import api_router
@@ -105,9 +106,18 @@ def upload_package_photo(file: UploadFile = File(), medication_id: str = Form(),
         save_with_image(row, store, expected_revision, file, "package", attach), store)
 
 
-@router.post("/plans/{plan_id}/extract", response_model=m.PlanResponse, operation_id="extract", dependencies=OWNED)
-def extract(plan_id: str, data: m.Revision):
-    return sample_plan_response()
+@router.post("/plans/{plan_id}/extract", response_model=m.PlanResponse, operation_id="extract")
+def extract(data: m.Revision, row: PlanRow = Depends(owned_plan), store: Store = Depends(get_store),
+            extractor=Depends(get_extractor)):
+    # Replaces the draft's medicines with a fresh reading of the prescription image.
+    require_revision(row, data.expected_revision)
+    if not row.draft.source_file_id:
+        raise ApiError(422, "INVALID_INPUT", "Upload the prescription image first.")
+    image, content_type = store.read_asset(row.draft.source_file_id)
+    medications = to_medications(extractor.extract(image, content_type))
+    draft = row.draft.model_copy(update={"medications": medications})
+    # The save is conditional, so a reading that took too long cannot overwrite newer edits.
+    return plan_response(store.save_draft(row.id, data.expected_revision, draft), store)
 
 
 @router.patch("/plans/{plan_id}", response_model=m.PlanResponse, operation_id="save_plan", dependencies=OWNED)

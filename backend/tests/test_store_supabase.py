@@ -123,3 +123,11 @@ def test_supabase_outage_is_not_reported_as_a_bad_sign_in(fake):
     with pytest.raises(ApiError) as unavailable:
         supabase_verifier(store.client)("caller.access.token")
     assert unavailable.value.status == 503
+
+
+def test_source_image_is_read_back_from_the_private_bucket(fake):
+    server, store = fake
+    server.replies += [[{"path": "p1/a.jpg", "content_type": "image/jpeg"}], {"raw": 1}]
+    data, content_type = store.read_asset("a")
+    assert content_type == "image/jpeg" and b"raw" in data
+    assert server.requests[-1][1] == "/storage/v1/object/private/p1/a.jpg"

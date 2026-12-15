@@ -33,6 +33,7 @@ class Store(Protocol):
                   content_type: str, extension: str) -> str: ...
     def delete_asset(self, asset_id: str) -> None: ...
     def signed_url(self, asset_id: str) -> str | None: ...
+    def read_asset(self, asset_id: str) -> tuple[bytes, str]: ...
 
 
 def new_id() -> str:
@@ -42,7 +43,7 @@ def new_id() -> str:
 class MemoryStore:
     def __init__(self):
         self._plans: dict[str, PlanRow] = {}
-        self._assets: dict[str, tuple[str, bytes]] = {}
+        self._assets: dict[str, tuple[str, bytes, str]] = {}
         self._lock = threading.Lock()
 
     def _copy(self, row: PlanRow) -> PlanRow:
@@ -74,7 +75,7 @@ class MemoryStore:
 
     def put_asset(self, plan_id, owner_id, kind, data, content_type, extension):
         asset_id = new_id()
-        self._assets[asset_id] = (f"{plan_id}/{asset_id}.{extension}", data)
+        self._assets[asset_id] = (f"{plan_id}/{asset_id}.{extension}", data, content_type)
         return asset_id
 
     def delete_asset(self, asset_id):
@@ -83,6 +84,10 @@ class MemoryStore:
     def signed_url(self, asset_id):
         asset = self._assets.get(asset_id)
         return f"memory://{asset[0]}" if asset else None
+
+    def read_asset(self, asset_id):
+        _, data, content_type = self._assets[asset_id]
+        return data, content_type
 
     # test helpers
     def asset_count(self) -> int:

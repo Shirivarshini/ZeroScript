@@ -25,20 +25,24 @@ def check(label: str, ok: bool, detail: str = "") -> None:
         sys.exit(1)
 
 
-def main() -> None:
+def sign_in() -> httpx.Client:
+    """Returns a client for the running server, signed in as the pharmacist."""
     api = os.getenv("API_URL", "http://127.0.0.1:8000").rstrip("/")
     client = create_client(setting("SUPABASE_URL"), setting("SUPABASE_ANON_KEY"))
     email = input("Pharmacist email: ").strip()
     password = getpass.getpass("Password (not shown): ")
     session = client.auth.sign_in_with_password({"email": email, "password": password}).session
     check("sign in", session is not None, "no session returned")
+    return httpx.Client(base_url=api, timeout=150,
+                        headers={"Authorization": f"Bearer {session.access_token}"})
 
+
+def main() -> None:
     out = io.BytesIO()
     Image.new("RGB", (64, 64), "teal").save(out, "PNG")
     image = out.getvalue()
 
-    with httpx.Client(base_url=api, timeout=60,
-                      headers={"Authorization": f"Bearer {session.access_token}"}) as server:
+    with sign_in() as server:
         created = server.post("/api/plans", json={"reference_code": "SUPABASE-CHECK"})
         check("create plan", created.status_code == 201, created.text)
         plan_id = created.json()["plan"]["id"]
