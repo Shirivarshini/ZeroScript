@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { ArrowLeft, CircleAlert, ClipboardCheck, Headphones, LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
+import { ArrowLeft, AudioLines, CircleAlert, ClipboardCheck, Headphones, LoaderCircle, Pause, Play, RotateCcw, Volume2 } from 'lucide-react'
 import { api, useMock } from './api/client'
 import type { components } from './types/api'
 import { DoseSymbol, MealSymbol, TimeSymbol } from './PatientSymbols'
@@ -74,7 +74,7 @@ export default function PatientPlan() {
       <div className="patient-cards">{cards.map(({ med, inst }, index) => <article className={`patient-card ${playing === inst.id && active ? 'patient-card-playing' : ''}`} key={inst.id} aria-label={`Instruction ${index + 1}`}>
         <div className="patient-package"><img src={med.package_photo_url} alt={`Verified medicine package ${index + 1}`}/></div>
         <div className="patient-cues" role="img" aria-label={instructionLabel(inst)}><DoseSymbol quantity={inst.quantity} unit={inst.unit}/><TimeSymbol time={inst.time_period}/><MealSymbol relation={inst.meal_relation}/></div>
-        <button className="patient-control patient-replay" aria-label={`Play instruction ${index + 1}`} onClick={() => start([{ id: inst.id, url: inst.audio_url }])}>{playing === inst.id && audioState === 'loading' ? <LoaderCircle className="spin" size={23}/> : <Volume2 size={25}/>}</button>
+        <button className="patient-control patient-replay" aria-label={`Play instruction ${index + 1}`} aria-pressed={playing === inst.id && active} onClick={() => playing === inst.id && active ? stop() : start([{ id: inst.id, url: inst.audio_url }])}>{playing === inst.id && audioState === 'loading' ? <LoaderCircle className="spin" size={23}/> : playing === inst.id && active ? <AudioLines size={25}/> : <Volume2 size={25}/>}</button>
       </article>)}</div>
     </div>}
   </main>

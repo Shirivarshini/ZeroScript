@@ -5,7 +5,7 @@
 .show-me-shown img,.show-me-choice img{display:block;width:100%;height:100%;object-fit:contain}
 .show-me-shown img{aspect-ratio:1.55}
 .show-me-choices{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr));gap:20px}
-.show-me-choice{display:grid;place-items:center;min-height:150px;aspect-ratio:1.35;padding:10px;background:#fff;color:#195b4b;border:2px solid #b6cebc;border-radius:24px;box-shadow:0 5px 0 #c9dbcb;cursor:pointer;overflow:hidden}
+.show-me-choice{display:grid;place-items:center;min-height:150px;aspect-ratio:1.35;padding:10px;background:#fff;color:#195b4b;border:2px solid #547963;border-radius:24px;box-shadow:0 5px 0 #c9dbcb;cursor:pointer;overflow:hidden}
 .show-me-choice:hover{border-color:#277358;background:#f6fff7}
 .show-me-choice:disabled{opacity:.65;cursor:wait}
 .show-me-choice .patient-symbol{max-width:180px;width:100%;flex:none}

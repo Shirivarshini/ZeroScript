@@ -13,6 +13,7 @@ Build the frontend in stages from the supplied `ZeroScript-F-handoff.zip`. The u
 - **F4:** professional approval on the current revision; one audio asset per instruction with script/provider/status/revision display; generation, playback, and approval; publication blocking reasons, in-person duration reminder, and patient-view link after publication. Unsaved review edits block these actions. Fixture audio uses short tones, and mock publication preserves a version snapshot while later draft edits occur.
 - **F5:** patient plan uses published snapshots, package photos and dose, time and meal symbols. Instructions are sorted by time. A single audio element plays the introduction and instructions in sequence or replays one instruction. The screen has no written interface labels and includes accessible names and symbol-based error recovery.
 - **F6:** Show Me presents picture choices and spoken prompts, replays the instruction after a wrong answer, rearranges choices for retry, and requests pharmacist help after a second wrong answer. Results show attempts, first-answer correctness, help and duration per session. Fixture sessions use the published snapshot and remain in memory.
+- **F7 software work:** stronger control borders, playback indicators, forced-color styling and keyboard focus through Show Me. Added desktop and 320 px phone checks for control size, contrast, focus and overflow. The human check protocol is in `docs/F7-usability-check.md`.
 - Applied the `frontend-design` skill to the pharmacist dashboard and plan overview. The generated `frontend-preview.png` is a mockup. `test-screenshots/` contains actual Playwright browser captures.
 - Added Playwright desktop and phone tests. Fixed the unknown-plan lookup so an API error renders in the page instead of crashing React. Hid decorative hero art at phone width after screenshot review.
 - Tightened fixture-mode approval so audio generation requires a verified plan and publication requires matching approved audio. Reset the prescription file picker after extraction.
@@ -21,13 +22,14 @@ Build the frontend in stages from the supplied `ZeroScript-F-handoff.zip`. The u
 
 - `npm.cmd run build` — passed; includes TypeScript checking.
 - `npm.cmd run lint` — passed.
-- `npm.cmd run test:e2e -- --workers=1` — 32/32 passed across desktop and phone, including F6 correct answers, retry, help, results and unpublished-plan recovery. Browser checks found no console or failed-request errors in the main flows. Playwright stopped its test server. Node reported a `NO_COLOR` / `FORCE_COLOR` warning.
+- `npm.cmd run test:e2e -- --workers=1` — 36/36 passed across desktop and emulated phone, including F7 target size, play-button contrast, narrow layout, forced colors and keyboard focus. Browser checks found no console or failed-request errors in the main flows. Playwright stopped its test server. Node reported a `NO_COLOR` / `FORCE_COLOR` warning.
 - Source, scripts, and tests credential-pattern scan — no matches. Environment files were not opened.
-- The `frontend` branch was pushed through F5 at `3fbc76a`. F6 changes remain local and uncommitted. Git diff checks passed with line-ending warnings.
+- The final webapp-testing and verify runs passed. `git diff --check` passed with line-ending warnings.
+- The `frontend` branch was pushed through F6 at `80d6878`. F7 changes remain local and uncommitted.
 
 ## Pending and known gaps
 
-1. **Next: F7.** Complete device and accessibility validation, including a symbol comprehension check with an unfamiliar user.
+1. **F7 human validation remains open.** Run `docs/F7-usability-check.md` with an unfamiliar participant on the presentation device and a phone. Browser emulation does not establish real-device usability or symbol comprehension.
 2. **F1 live gate:** no server URL or deployment access was supplied. No deployment was performed.
 3. Reviewed Tamil clips and spoken instruction audio are absent. Fixture MP3s are preview tones only. Live playback expects `intro.mp3`, the four question clips, `try_again.mp3` and `ask_pharmacist.mp3` in `frontend/public/clips/`.
 4. Live Supabase/backend integration and pharmacist review of Tamil meaning and visual cues are unverified.
@@ -41,10 +43,11 @@ Build the frontend in stages from the supplied `ZeroScript-F-handoff.zip`. The u
 - `frontend/src/AudioPublish.tsx`, `frontend/src/f4.css`, `frontend/scripts/make-fixture-audio.cjs` — F4 workflow and fixture audio.
 - `frontend/src/PatientPlan.tsx`, `frontend/src/PatientSymbols.tsx`, `frontend/src/patient.css` — F5 patient plan and symbols.
 - `frontend/src/ShowMe.tsx`, `frontend/src/CheckResults.tsx`, `frontend/src/api/mockChecks.ts` — F6 check flow, results and fixture sessions.
+- `frontend/tests/f7.spec.ts`, `docs/F7-usability-check.md` — automated accessibility checks and the pending human session protocol.
 - `frontend/src/types/api.ts` — generated from `contracts/openapi.json`; regenerate instead of editing by hand.
-- `frontend/tests/app.spec.ts`, `frontend/tests/f3.spec.ts` through `f6.spec.ts`, `frontend/playwright.config.ts` — browser tests.
+- `frontend/tests/app.spec.ts`, `frontend/tests/f3.spec.ts` through `f7.spec.ts`, `frontend/playwright.config.ts` — browser tests.
 - `test-screenshots/` — actual desktop and phone captures of the dashboard, review, published plan, patient plan, Show Me and results.
 
 Fixture plans and published snapshots live in memory. Use the review and publish flow before opening the patient view. Refreshing the browser resets fixture changes.
 
-For local work on Windows: `cd frontend; npm.cmd install; npm.cmd run dev`. The frontend is currently useful for reviewing the F1–F6 prototype. Live audio and clinical use remain unverified.
+For local work on Windows: `cd frontend; npm.cmd install; npm.cmd run dev`. The frontend is useful for reviewing the F1–F7 prototype. Live audio and clinical use remain unverified.

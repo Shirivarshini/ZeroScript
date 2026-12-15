@@ -20,3 +20,13 @@ export async function reviewedPlan(page: Page) {
   await page.getByRole('button', { name: 'Save review' }).click()
   await expect(page.getByText('Revision 4', { exact: true })).toBeVisible()
 }
+
+export async function openPublishedPatient(page: Page) {
+  await reviewedPlan(page)
+  await page.getByRole('button', { name: 'Approve plan' }).click()
+  await page.getByRole('button', { name: 'Generate' }).click()
+  await page.getByRole('button', { name: 'Play preview' }).click()
+  await page.getByRole('button', { name: 'Approve audio' }).click()
+  await page.getByRole('button', { name: 'Publish plan' }).click()
+  await page.getByRole('link', { name: 'Open patient view' }).click()
+}

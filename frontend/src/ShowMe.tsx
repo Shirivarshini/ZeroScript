@@ -27,6 +27,7 @@ export default function ShowMe() {
   const complete = useRef<(() => void) | null>(null)
   const generation = useRef(0)
   const mounted = useRef(true)
+  const content = useRef<HTMLDivElement>(null)
   const question = session?.questions[index]
 
   useEffect(() => {
@@ -36,6 +37,10 @@ export default function ShowMe() {
     const counter = generation
     return () => { active.current = false; counter.current++; audio?.pause() }
   }, [])
+
+  useEffect(() => {
+    content.current?.querySelector<HTMLElement>('[data-step-focus]')?.focus({ preventScroll: true })
+  }, [phase, index])
 
   async function playNext() {
     const audio = player.current
@@ -95,18 +100,18 @@ export default function ShowMe() {
   return <main className="patient-page show-me-page">
     <Link to={`/patient/${id}`} className="patient-return" aria-label="Return to patient plan"><ArrowLeft size={25}/></Link>
     <audio ref={player} preload="none" aria-label="Show Me audio" onEnded={() => { pending.current.shift(); void playNext() }} onError={() => { setPlaying(false); setAudioError(true) }}/>
-    <div className="show-me-content">
-      {phase === 'start' && <div className="show-me-center"><button className="patient-start-button" aria-label="Start Show Me" disabled={busy} onClick={() => void start()}>{busy ? <LoaderCircle className="spin" size={34}/> : <Play size={36} fill="currentColor"/>}</button></div>}
+    <div className="show-me-content" ref={content}>
+      {phase === 'start' && <div className="show-me-center"><button data-step-focus className="patient-start-button" aria-label="Start Show Me" disabled={busy} onClick={() => void start()}>{busy ? <LoaderCircle className="spin" size={34}/> : <Play size={36} fill="currentColor"/>}</button></div>}
       {phase === 'question' && question && <>
-        <div className="show-me-prompt"><button className="patient-control" aria-label="Replay question" onClick={() => prompt(question)}><Volume2 size={26}/></button></div>
+        <div className="show-me-prompt"><button data-step-focus className="patient-control" aria-label="Replay question" onClick={() => prompt(question)}><Volume2 size={26}/></button></div>
         {question.shown_image_url && <div className="show-me-shown"><img src={question.shown_image_url} alt="Medicine package in question"/></div>}
         <div className="show-me-choices">{choices.map((choice, i) => <button key={choice.id} className="show-me-choice" aria-label={`Choose picture ${i + 1}${choice.time_period ? `, ${choice.time_period}` : ''}`} disabled={busy} onClick={() => void answer(choice.id)}>
           {choice.image_url ? <img src={choice.image_url} alt=""/> : choice.time_period ? <TimeSymbol time={choice.time_period}/> : <CircleAlert size={32}/>}
         </button>)}</div>
       </>}
-      {phase === 'feedback' && <div className="show-me-center" role="status" aria-label="Replaying instruction"><RotateCcw size={44}/></div>}
-      {(phase === 'correct' || phase === 'help') && <div className="show-me-center"><div className="show-me-result" role="img" aria-label={phase === 'help' ? 'Ask your pharmacist' : 'Correct'}>{phase === 'help' ? <HandHeart size={48}/> : <Check size={48}/>}</div><button className="patient-control" aria-label="Continue to next step" disabled={playing || audioError} onClick={nextQuestion}><ChevronRight size={28}/></button></div>}
-      {phase === 'done' && <div className="show-me-center"><div className="show-me-result" role="img" aria-label="Check complete"><Check size={48}/></div><Link className="patient-control" aria-label="Return to patient plan" to={`/patient/${id}`}><ArrowLeft size={26}/></Link></div>}
+      {phase === 'feedback' && <div data-step-focus tabIndex={-1} className="show-me-center" role="status" aria-label="Replaying instruction"><RotateCcw size={44}/></div>}
+      {(phase === 'correct' || phase === 'help') && <div className="show-me-center"><div data-step-focus tabIndex={-1} className="show-me-result" role="img" aria-label={phase === 'help' ? 'Ask your pharmacist' : 'Correct'}>{phase === 'help' ? <HandHeart size={48}/> : <Check size={48}/>}</div><button className="patient-control" aria-label="Continue to next step" disabled={playing || audioError} onClick={nextQuestion}><ChevronRight size={28}/></button></div>}
+      {phase === 'done' && <div className="show-me-center"><div data-step-focus tabIndex={-1} className="show-me-result" role="img" aria-label="Check complete"><Check size={48}/></div><Link className="patient-control" aria-label="Return to patient plan" to={`/patient/${id}`}><ArrowLeft size={26}/></Link></div>}
       {error && <div className="patient-audio-error" role="alert" aria-label="Check unavailable"><CircleAlert size={25}/><button className="patient-control" aria-label="Dismiss check error" onClick={() => setError('')}><RotateCcw size={24}/></button></div>}
       {audioError && <div className="patient-audio-error" role="alert" aria-label="Audio unavailable"><CircleAlert size={25}/><button className="patient-control" aria-label="Retry audio" onClick={() => { setAudioError(false); setPlaying(true); void playNext() }}><RotateCcw size={24}/></button></div>}
     </div>

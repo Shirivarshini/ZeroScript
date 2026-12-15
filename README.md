@@ -10,7 +10,7 @@ This directory contains the supplied handoff documents and the frontend work beg
 - **F4:** professional plan approval, per-instruction recording generation, full-playback preview before audio approval, publish checks with blocking reasons, an in-person duration reminder, and a patient-view link after publication. Fixture recordings are short preview tones, not spoken instructions; mock publication simulates the workflow only.
 - **F5:** text-free patient plan with verified package photos, dose, time and meal symbols, ordered instructions, audio playback and replay, and a return control. The live introduction expects `frontend/public/clips/intro.mp3`, which still needs a reviewed Tamil recording.
 - **F6:** Show Me uses spoken prompts, picture choices, replay and retry feedback, and a pharmacist-help screen. Results show first-answer correctness, attempts, help and duration per session. Fixture sessions are held in memory. The live flow needs reviewed clips in `frontend/public/clips/`.
-- **F7:** device and accessibility validation remains pending.
+- **F7:** stronger control borders, playback cues, keyboard focus through Show Me, and checks at desktop and 320 px phone widths. The symbol comprehension and real-device checks are described in `docs/F7-usability-check.md` and still need a participant and presentation device.
 
 ## Run locally
 

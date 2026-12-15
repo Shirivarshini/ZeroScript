@@ -1,14 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
-import { reviewedPlan } from './plan-helpers'
+import { openPublishedPatient } from './plan-helpers'
 
 async function openShowMe(page: Page) {
-  await reviewedPlan(page)
-  await page.getByRole('button', { name: 'Approve plan' }).click()
-  await page.getByRole('button', { name: 'Generate' }).click()
-  await page.getByRole('button', { name: 'Play preview' }).click()
-  await page.getByRole('button', { name: 'Approve audio' }).click()
-  await page.getByRole('button', { name: 'Publish plan' }).click()
-  await page.getByRole('link', { name: 'Open patient view' }).click()
+  await openPublishedPatient(page)
   await page.getByRole('link', { name: 'Open Show Me' }).click()
   await page.getByRole('button', { name: 'Start Show Me' }).click()
   await expect(page.getByRole('button', { name: 'Replay question' })).toBeVisible()
