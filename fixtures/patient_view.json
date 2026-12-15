@@ -1,0 +1,34 @@
+{
+  "version_id": "demo-version-1",
+  "version_number": 1,
+  "medications": [
+    {
+      "id": "demo-med-a",
+      "package_photo_url": "/mock/package-a.png",
+      "instructions": [
+        {
+          "id": "demo-instruction-a",
+          "quantity": 1,
+          "unit": "tablet",
+          "time_period": "morning",
+          "meal_relation": "after_food",
+          "audio_url": "/mock/audio-a.mp3"
+        }
+      ]
+    },
+    {
+      "id": "demo-med-b",
+      "package_photo_url": "/mock/package-b.png",
+      "instructions": [
+        {
+          "id": "demo-instruction-b",
+          "quantity": 1,
+          "unit": "capsule",
+          "time_period": "night",
+          "meal_relation": "unspecified",
+          "audio_url": "/mock/audio-b.mp3"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,90 @@
+{
+  "session": {
+    "session_id": "demo-session-1",
+    "version_id": "demo-version-1",
+    "questions": [
+      {
+        "id": "q1",
+        "kind": "package",
+        "prompt_clip": "q_package_morning",
+        "shown_image_url": null,
+        "choices": [
+          {
+            "id": "demo-med-a",
+            "image_url": "/mock/package-a.png",
+            "time_period": null
+          },
+          {
+            "id": "demo-med-b",
+            "image_url": "/mock/package-b.png",
+            "time_period": null
+          },
+          {
+            "id": "decoy",
+            "image_url": "/decoy-package.png",
+            "time_period": null
+          }
+        ]
+      },
+      {
+        "id": "q2",
+        "kind": "time",
+        "prompt_clip": "q_time",
+        "shown_image_url": "/mock/package-a.png",
+        "choices": [
+          {
+            "id": "morning",
+            "image_url": null,
+            "time_period": "morning"
+          },
+          {
+            "id": "afternoon",
+            "image_url": null,
+            "time_period": "afternoon"
+          },
+          {
+            "id": "night",
+            "image_url": null,
+            "time_period": "night"
+          }
+        ]
+      }
+    ]
+  },
+  "answers": {
+    "correct": {
+      "outcome": "correct",
+      "attempt": 1,
+      "replay_audio_url": null,
+      "choices": null
+    },
+    "retry": {
+      "outcome": "retry",
+      "attempt": 1,
+      "replay_audio_url": "/mock/audio-a.mp3",
+      "choices": [
+        {
+          "id": "demo-med-b",
+          "image_url": "/mock/package-b.png",
+          "time_period": null
+        },
+        {
+          "id": "decoy",
+          "image_url": "/decoy-package.png",
+          "time_period": null
+        },
+        {
+          "id": "demo-med-a",
+          "image_url": "/mock/package-a.png",
+          "time_period": null
+        }
+      ]
+    },
+    "help": {
+      "outcome": "help",
+      "attempt": 2,
+      "replay_audio_url": "/mock/audio-a.mp3",
+      "choices": null
+    }
+  }
+}

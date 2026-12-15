@@ -1,0 +1,9 @@
+[
+  {
+    "id": "demo-plan-001",
+    "reference_code": "DEMO-001",
+    "status": "review_required",
+    "draft_revision": 1,
+    "published_version": null
+  }
+]
